@@ -1,0 +1,27 @@
+:root { color-scheme: dark; }
+body:has(.verra-pair) {
+  margin: 0;
+  background: #10121c;
+  color: #f2f4fb;
+  font: 16px/1.55 system-ui, sans-serif;
+}
+.verra-pair {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  box-sizing: border-box;
+}
+.verra-pair form { display: grid; gap: 14px; width: min(100%, 380px); }
+.verra-pair h1, .verra-pair p { margin: 0; }
+.verra-pair p { color: #bac2d6; }
+.verra-pair input, .verra-pair button {
+  border: 1px solid #536384;
+  border-radius: 9px;
+  padding: 12px;
+  font: inherit;
+}
+.verra-pair button { background: #9adacc; color: #142529; font-weight: 650; }
+.verra-pair [role="alert"] { color: #fec8bc; }
+#toolbar, #toolbar-show { border-radius: 11px; }
+#toolbar { box-shadow: 0 6px 24px #060b1e55; }

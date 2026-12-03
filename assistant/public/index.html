@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="verra-token" content="__VERRA_CSRF_TOKEN__" />
+  <title>澄镜安装助手</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="app-frame">
+    <!-- Left macOS Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">澄</div>
+        <div class="brand-text">
+          <div class="brand-title">澄镜</div>
+          <div class="brand-sub">iPad 远控 Mac 助手</div>
+        </div>
+      </div>
+
+      <nav class="nav-steps" aria-label="安装步骤">
+        <button class="nav-item active" data-step="0">
+          <span class="nav-badge" id="nb-0">1</span>
+          <span class="nav-label">开始</span>
+        </button>
+        <button class="nav-item" data-step="1">
+          <span class="nav-badge" id="nb-1">2</span>
+          <span class="nav-label">建专属通道</span>
+        </button>
+        <button class="nav-item" data-step="2">
+          <span class="nav-badge" id="nb-2">3</span>
+          <span class="nav-label">准备电脑</span>
+        </button>
+        <button class="nav-item" data-step="3">
+          <span class="nav-badge" id="nb-3">4</span>
+          <span class="nav-label">连上 iPad</span>
+        </button>
+        <button class="nav-item" data-step="4">
+          <span class="nav-badge" id="nb-4">5</span>
+          <span class="nav-label">完成</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div id="sandbox-widget" class="sandbox-widget hidden">
+          <div id="sandbox-popover" class="sandbox-popover hidden">
+            <div class="popover-title">演示模式（不改真实电脑）</div>
+            <button class="popover-btn" data-sim="grant_all">模拟开好电脑权限</button>
+            <button class="popover-btn" data-sim="simulate_ipad_connect">模拟 iPad 扫码连入</button>
+            <button class="popover-btn popover-danger" data-sim="reset">重置演示进度</button>
+          </div>
+          <button id="btn-sandbox-toggle" class="sandbox-pill">
+            <span class="dot-purple"></span>演示模式控制 ▴
+          </button>
+        </div>
+        <div class="version-note" id="version-note">v0.16.0</div>
+      </div>
+    </aside>
+
+    <!-- Right Focused Content Area -->
+    <section class="main-area">
+      <div class="stage">
+        <!-- STEP 0: Welcome -->
+        <div class="view" data-view="0">
+          <div class="welcome-mark" aria-hidden="true">澄</div>
+          <h1 class="page-title">欢迎使用澄镜</h1>
+          <p class="page-sub">
+            只需大约 <strong>3 分钟</strong>，按步骤点完即可用 iPad 高清控制你的 Mac。
+          </p>
+
+          <div class="feature-list">
+            <div class="feature-row">
+              <div class="feature-ico ico-green">¥0</div>
+              <div>
+                <div class="feature-title">
+                  全程免费：<span class="hl-green">额度免费用不完</span>，不用买服务器或苹果开发者账号
+                </div>
+                <div class="feature-desc">
+                  借用全球知名平台 <span class="hl-blue">Cloudflare</span> 的免费通道（每天 10 万次额度），个人使用<strong>无需绑卡、永不扣费</strong>。
+                </div>
+              </div>
+            </div>
+
+            <div class="feature-row">
+              <div class="feature-ico ico-blue">🔒</div>
+              <div>
+                <div class="feature-title">安全私密：画面只在你自己的两台设备之间直传</div>
+                <div class="feature-desc">
+                  Cloudflare 仅帮电脑和 iPad 互相找到对方，<strong>绝不经过、也不保存你的电脑画面</strong>。
+                </div>
+              </div>
+            </div>
+
+            <div class="feature-row">
+              <div class="feature-ico ico-amber">⚡</div>
+              <div>
+                <div class="feature-title">
+                  网络提醒：<span class="hl-amber">国内使用免费通道需保持 VPN / 代理开启</span>
+                </div>
+                <div class="feature-desc">
+                  与你平时用的代理软件完全兼容、不冲突；如果你自己有域名，也可以绑上实现国内不开 VPN 直连。
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 1: Cloudflare Channel -->
+        <div class="view hidden" data-view="1">
+          <div class="title-row">
+            <h1 class="page-title">建一条你专属的连接通道</h1>
+            <span id="relay-pill" class="status-tag tag-wait">待完成</span>
+          </div>
+          <p class="page-sub">
+            使用 <span class="hl-blue">Cloudflare</span> 为你的 Mac 建一个专属门牌号，让外面的 iPad 能找到它。
+            <span class="hl-green">免费额度每天 10 万次用不完、免绑银行卡</span>。
+          </p>
+
+          <div class="panel-box">
+            <label class="field-label" for="worker-name">通道名称（默认 verra 即可，一般不用改）</label>
+            <div class="action-row">
+              <input id="worker-name" class="input" type="text" value="verra" placeholder="verra" />
+              <button id="btn-deploy-cf" class="btn btn-primary">去 Cloudflare 登录并建好</button>
+            </div>
+            <div class="reassure-line">
+              点击后会打开浏览器让你登录 <strong>Cloudflare</strong> 并点一次「Allow（允许）」。助手<strong>看不到你的账号密码</strong>，授权后会自动建好全部配置。
+            </div>
+
+            <div id="cf-oauth-row" class="callout-strip strip-blue hidden">
+              <strong>等待浏览器确认：</strong>请在刚弹出的页面点击蓝色 <strong>Allow</strong> 按钮。
+              <a id="cf-oauth-link" href="#" target="_blank" rel="noreferrer">没弹出？点此打开</a>
+            </div>
+
+            <div id="relay-ok-row" class="callout-strip strip-green hidden">
+              <strong>✓ 专属通道已就绪：</strong><code id="relay-url-text"></code>
+            </div>
+
+            <div id="deploy-status-line" class="deploy-status hidden">
+              <span id="deploy-status-text"></span>
+              <button id="btn-open-logs" class="link-btn">查看详细进度</button>
+            </div>
+          </div>
+
+          <div class="callout-strip strip-amber">
+            <strong>网络必看提醒：</strong>免费赠送的 <code>workers.dev</code> 网址在国内访问时，<strong>Mac 和 iPad 需保持日常 VPN / 代理开启状态</strong>（有自有域名可在下方绑定免 VPN 直连）。
+          </div>
+
+          <div class="links-stack">
+            <button class="link-row" data-modal="modal-cf-guide">
+              <span><strong>还没有 Cloudflare 账号？</strong>点这里看 1 分钟免绑卡注册教程</span>
+              <span class="chev">›</span>
+            </button>
+            <button class="link-row" data-modal="modal-custom-domain">
+              <span><strong>可选进阶：</strong>绑定自己的域名，实现国内不开 VPN 直连</span>
+              <span class="chev">›</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- STEP 2: Prepare Mac -->
+        <div class="view hidden" data-view="2">
+          <div class="title-row">
+            <h1 class="page-title">准备你的 Mac 电脑</h1>
+            <span id="mac-pill" class="status-tag tag-wait">待完成 0/3</span>
+          </div>
+          <p class="page-sub">
+            依次完成下面 <strong>3 项</strong>（全部变绿后「下一步」会自动亮起）。出于苹果安全机制，后两项开关需要你亲手在系统设置里打开。
+          </p>
+
+          <div class="group-list">
+            <div class="group-row" id="row-mac-inst">
+              <div class="group-info">
+                <div class="group-title">1. 把澄镜主程序装进电脑</div>
+                <div class="group-desc">自动装到「应用程序」并处理系统拦截，不用敲任何命令</div>
+              </div>
+              <div class="group-right">
+                <span id="st-mac-inst" class="ok-badge hidden">✓ 已装好</span>
+                <button id="btn-install-mac" class="btn btn-sm btn-primary">一键安装</button>
+              </div>
+            </div>
+
+            <div class="group-row" id="row-perm-screen">
+              <div class="group-info">
+                <div class="group-title">2. 允许传画面给 iPad（录屏与系统录音）</div>
+                <div class="group-desc">只在连接时实时传画面，<strong>绝不录像</strong>；打开设置后找到「澄镜」拨开开关</div>
+              </div>
+              <div class="group-right">
+                <span id="st-perm-screen" class="ok-badge hidden">✓ 已开启</span>
+                <button id="btn-perm-screen" class="btn btn-sm" data-open="screen">去打开开关</button>
+              </div>
+            </div>
+
+            <div class="group-row" id="row-perm-access">
+              <div class="group-info">
+                <div class="group-title">3. 允许 iPad 遥控鼠标键盘（辅助功能）</div>
+                <div class="group-desc">不开此项只能看画面、点不动电脑；打开设置后勾选「澄镜」即可</div>
+              </div>
+              <div class="group-right">
+                <span id="st-perm-access" class="ok-badge hidden">✓ 已开启</span>
+                <button id="btn-perm-access" class="btn btn-sm" data-open="accessibility">去打开开关</button>
+              </div>
+            </div>
+          </div>
+
+          <label class="toggle-row">
+            <input id="chk-autostart" type="checkbox" checked />
+            <span>电脑开机后自动在后台运行澄镜（出门在外也能随时连，推荐勾选）</span>
+          </label>
+        </div>
+
+        <!-- STEP 3: Connect iPad -->
+        <div class="view hidden" data-view="3">
+          <!-- Sub-view 3.0: Choose Mode -->
+          <div id="ipad-stage-choose">
+            <h1 class="page-title">选择 iPad 上怎么用</h1>
+            <p class="page-sub">两种方式画质同样超清，而且可以同时保留。点击选中一张卡片后点「下一步」。</p>
+
+            <div class="mode-grid">
+              <button class="mode-card selected" data-pick-mode="pwa">
+                <span class="mode-tag tag-ok">最省事 | 永不过期</span>
+                <div class="mode-title">用 Safari 放到桌面（推荐）</div>
+                <p class="mode-desc">
+                  <strong>30 秒就能连上</strong>，完全不用装软件，也永远不会过期。唯一小区别是屏幕最顶上会留一条显示时间电量的小黑条。
+                </p>
+              </button>
+
+              <button class="mode-card" data-pick-mode="native">
+                <span class="mode-tag tag-blue">全屏无黑条 | 手写笔最强</span>
+                <div class="mode-title">安装独立 iPad 软件</div>
+                <p class="mode-desc">
+                  <strong>彻底隐藏顶部时间电量条</strong>，完整支持 Apple Pencil Pro 悬停与轻捏。需用免费工具每 7 天自动续一次期。
+                </p>
+              </button>
+            </div>
+          </div>
+
+          <!-- Sub-view 3A: PWA QR Pairing -->
+          <div id="ipad-stage-pwa" class="hidden">
+            <button class="back-link" data-ipad-stage="choose">← 换一种 iPad 使用方式</button>
+            <div class="title-row">
+              <h1 class="page-title">用 iPad 扫一扫就能连上</h1>
+              <span id="pwa-pair-tag" class="status-tag tag-wait">等待 iPad 扫码</span>
+            </div>
+
+            <div class="qr-layout">
+              <div class="qr-col">
+                <div id="qr-box-pwa" class="qr-frame">
+                  <span class="sub-note">正在生成二维码…</span>
+                </div>
+                <div class="qr-tools">
+                  <button class="link-btn" data-action="refresh-qr">换一个码</button>
+                  <button class="link-btn" data-action="copy-qr">复制链接</button>
+                </div>
+              </div>
+              <div class="qr-steps-col">
+                <ol class="clean-ol">
+                  <li>打开 iPad 相机扫左边二维码，用 <strong>Safari 浏览器</strong>打开。</li>
+                  <li>点 Safari 右上角 <strong>分享 → 添加到主屏幕</strong>，桌面就会出现「澄镜」图标。</li>
+                  <li>点开桌面图标连上后，下方「下一步」会自动亮起！</li>
+                </ol>
+                <div class="callout-strip strip-amber" style="margin-top:12px;">
+                  <strong>提醒：</strong>若使用免费 <code>workers.dev</code> 通道，请先确保 iPad <strong>已开启 VPN / 代理</strong>。
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-view 3B: Native IPA + Prominent 3-Card Method Switcher -->
+          <div id="ipad-stage-native" class="hidden">
+            <div class="native-top-row">
+              <button class="back-link" data-ipad-stage="choose">← 换一种 iPad 使用方式</button>
+              <span id="native-pair-tag" class="status-tag tag-wait">等待 iPad 扫码</span>
+            </div>
+            <h1 class="page-title" style="font-size:21px;margin-bottom:10px;">选一种免费装进 iPad 的方式，再扫右侧二维码</h1>
+
+            <!-- Prominent Full-Width 3-Column Method Cards -->
+            <div class="method-bar" role="tablist">
+              <button class="method-tab active" data-native-tab="sideloadly">
+                <div class="method-head">
+                  <span class="method-name">方式 1：普通安装</span>
+                  <span class="method-badge">推荐</span>
+                </div>
+                <div class="method-hint">免装 Xcode，用免费 Sideloadly</div>
+              </button>
+
+              <button class="method-tab" data-native-tab="altstore">
+                <div class="method-head">
+                  <span class="method-name">方式 2：AltStore</span>
+                </div>
+                <div class="method-hint">像应用商店一样一键更新</div>
+              </button>
+
+              <button class="method-tab" data-native-tab="xcode">
+                <div class="method-head">
+                  <span class="method-name">方式 3：Xcode 自动续签</span>
+                </div>
+                <div class="method-hint">本机已有 Xcode 时最稳</div>
+              </button>
+            </div>
+
+            <div class="qr-layout native-layout">
+              <div class="native-col">
+                <div class="native-pane" data-native-pane="sideloadly">
+                  <ol class="clean-ol compact">
+                    <li>先点下方按钮导出 <code>VerraPad.ipa</code>，并下载免费工具 <strong>Sideloadly</strong>（Mac / Windows 均可）。</li>
+                    <li>把 <code>.ipa</code> 拖进 Sideloadly，填你自己的<strong>免费苹果账号</strong>，勾上 <strong>Wi-Fi Refresh</strong> 点 Start。</li>
+                    <li>在 iPad 设置里信任开发者证书，打开「澄镜」扫右侧二维码即可！</li>
+                  </ol>
+                  <div class="btn-row">
+                    <button id="btn-export-ipa" class="btn btn-sm btn-primary">导出安装包到「下载」</button>
+                    <button class="btn btn-sm" data-open="sideloadly">下载 Sideloadly</button>
+                  </div>
+                  <div id="ipa-note" class="sub-note"></div>
+                </div>
+
+                <div class="native-pane hidden" data-native-pane="altstore">
+                  <p class="pane-desc">
+                    如果你平时已经在用 <strong>AltStore</strong>，复制下方官方订阅源链接并添加到 AltStore 即可一键安装与同 Wi-Fi 自动续期（免去手动传 IPA）。
+                  </p>
+                  <div class="btn-row">
+                    <button id="btn-copy-altstore-url" class="btn btn-sm btn-primary">复制订阅源链接</button>
+                    <button class="btn btn-sm" data-modal="modal-altstore">查看 JSON</button>
+                    <button class="btn btn-sm" data-open="altstore">AltStore 官网</button>
+                  </div>
+                </div>
+
+                <div class="native-pane hidden" data-native-pane="xcode">
+                  <div class="xcode-checks" id="xcode-checks">
+                    <span class="xc-pill xc-wait" id="xc-xcode">Xcode 检测中…</span>
+                    <span class="xc-pill xc-wait" id="xc-account">Apple ID 检测中…</span>
+                    <span class="xc-pill xc-wait" id="xc-ipad">iPad 检测中…</span>
+                  </div>
+                  <ol class="clean-ol compact">
+                    <li>装好免费 <strong>Xcode</strong> 并登录你的<strong>免费 Apple ID</strong>（免买 99 美元开发者账号）。</li>
+                    <li>用数据线连上 iPad 点「信任」，并开启 iPad <strong>设置 → 隐私与安全性 → 开发者模式</strong>。</li>
+                    <li>点下方蓝色按钮，助手<strong>自动导入工程、签装到 iPad 并开启每 3.5 天纯 Wi-Fi 自动续期</strong>！</li>
+                  </ol>
+                  <div class="btn-row">
+                    <button id="btn-xcode-install" class="btn btn-sm btn-primary">一键导入、签装并开启自动续期</button>
+                    <button class="btn btn-sm" data-modal="modal-xcode-guide">详细操作教程</button>
+                  </div>
+                  <div id="xcode-status-line" class="deploy-status hidden" style="margin-top:8px;">
+                    <span id="xcode-status-text"></span>
+                    <button class="link-btn" data-modal="modal-logs">查看日志</button>
+                  </div>
+                  <div class="aux-links" style="margin-top:8px;">
+                    <button id="btn-xcode-refresh" class="link-btn">刷新检测</button>
+                    <span class="sep">|</span>
+                    <button id="btn-xcode-open" class="link-btn">在 Xcode 中打开工程（手动备选）</button>
+                    <span id="autorenew-tag" class="status-tag tag-wait" style="margin-left:auto;">未开启续期</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="qr-col">
+                <div id="qr-box-native" class="qr-frame qr-sm">
+                  <span class="sub-note">生成中…</span>
+                </div>
+                <div class="qr-tools">
+                  <button class="link-btn" data-action="refresh-qr">换一个码</button>
+                  <button class="link-btn" data-action="copy-qr">复制链接</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 4: Done & Manage -->
+        <div class="view hidden" data-view="4">
+          <div class="done-head">
+            <div id="done-icon" class="done-icon">✓</div>
+            <div>
+              <h1 class="page-title" id="done-title">全部准备好了！</h1>
+              <p class="page-sub" style="margin:4px 0 0;">以后只要打开 iPad 上的「澄镜」，随时都能流畅控制你的 Mac。</p>
+            </div>
+          </div>
+
+          <div class="group-list" id="done-summary"></div>
+
+          <div class="devices-section">
+            <div class="section-cap">已连过的 iPad（不想让某台设备再连时，点右侧移除就会立刻失效）</div>
+            <div id="devices-list" class="group-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fixed Clean Bottom Bar with Gating Prompt -->
+      <footer class="bottom-bar">
+        <div class="bottom-left">
+          <button id="btn-prev" class="btn btn-ghost hidden">上一步</button>
+          <button id="btn-clean-cache" class="btn btn-ghost hidden">清理临时文件</button>
+        </div>
+        <div class="bottom-right">
+          <span id="gate-hint" class="gate-hint hidden"></span>
+          <span id="inline-toast" class="inline-toast hidden"></span>
+          <button id="btn-next" class="btn btn-primary">开始配置</button>
+        </div>
+      </footer>
+    </section>
+  </div>
+
+  <!-- Modal 1: Cloudflare Beginner Guide -->
+  <div id="modal-cf-guide" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3>1 分钟免费注册 Cloudflare（不用绑卡）</h3>
+        <button class="icon-close" data-close-modal>✕</button>
+      </div>
+      <div class="callout-strip strip-green" style="margin:0 0 14px;">
+        <strong>完全免费：</strong>Cloudflare 是全球知名正规云服务商，免费版每天 10 万次额度根本用不完，不会扣费。
+      </div>
+      <ol class="clean-ol">
+        <li>点下方「打开注册页」，用任意常用邮箱设个密码注册，并去邮箱点一下验证链接。</li>
+        <li>若页面让你选套餐，直接选免费的 <strong>Free（$0/月）</strong>，<strong>跳过绑定银行卡</strong>。</li>
+        <li><strong>最重要的一步</strong>：进后台后点左侧 <strong>Workers &amp; Pages</strong>，随便起个英文名认领你的免费网址（认领完回到助手就能一键建好）。</li>
+      </ol>
+      <div class="modal-foot">
+        <button class="btn" data-open="cloudflare_workers">去认领免费网址</button>
+        <button class="btn btn-primary" data-open="cloudflare_signup">打开注册页</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Custom Domain -->
+  <div id="modal-custom-domain" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3>绑定自己的域名（国内不开 VPN 直连）</h3>
+        <button class="icon-close" data-close-modal>✕</button>
+      </div>
+      <p class="pane-desc" style="margin:0 0 12px;">
+        如果你自己买过域名并托管在 Cloudflare：在后台点进刚建好的 <code>verra</code> → <strong>Settings → Domains &amp; Routes → Add Custom Domain</strong> 填好你的网址，再贴到这里测试生效：
+      </p>
+      <input id="custom-domain-input" class="input" type="url" placeholder="https://verra.你的域名.com" />
+      <div class="modal-foot">
+        <button class="btn btn-ghost" data-close-modal>取消</button>
+        <button id="btn-save-domain" class="btn btn-primary">测试并切换</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Deploy Logs -->
+  <div id="modal-logs" class="modal-backdrop hidden">
+    <div class="modal-sheet modal-wide">
+      <div class="modal-head">
+        <h3>详细操作记录</h3>
+        <button class="icon-close" data-close-modal>✕</button>
+      </div>
+      <pre id="deploy-logs-pre" class="log-pre"></pre>
+      <div class="modal-foot">
+        <button class="btn btn-primary" data-close-modal>关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 4: AltStore Source JSON -->
+  <div id="modal-altstore" class="modal-backdrop hidden">
+    <div class="modal-sheet modal-wide">
+      <div class="modal-head">
+        <h3>AltStore 订阅源内容</h3>
+        <button class="icon-close" data-close-modal>✕</button>
+      </div>
+      <pre id="altstore-pre" class="log-pre"></pre>
+      <div class="modal-foot">
+        <button id="btn-copy-altstore" class="btn">复制内容</button>
+        <button class="btn btn-primary" data-close-modal>关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 5: Xcode Full Step-by-Step Guide -->
+  <div id="modal-xcode-guide" class="modal-backdrop hidden">
+    <div class="modal-sheet modal-wide">
+      <div class="modal-head">
+        <h3>Xcode 一键签装与无线自动续期（详细教程）</h3>
+        <button class="icon-close" data-close-modal>✕</button>
+      </div>
+      <div class="callout-strip strip-green" style="margin:0 0 14px;">
+        <strong>零成本且最省心：</strong>只需要你平时用的免费 Apple ID（不用买 99 美元开发者账号），不把账号密码交给任何第三方软件。一次装好后，每 3.5 天连着家里 Wi-Fi 自动续期！
+      </div>
+      <ol class="clean-ol">
+        <li>
+          <strong>准备 Xcode 并登录免费 Apple ID</strong>：
+          在 Mac App Store 安装免费 <strong>Xcode</strong>（首次打开点一次同意协议），然后点顶部菜单
+          <strong>Xcode → 设置 (Settings) → 账号 (Accounts) → 左下角 + → Apple Account</strong> 登录。
+        </li>
+        <li>
+          <strong>用数据线连上 iPad 并开启「开发者模式」</strong>：
+          数据线插上 Mac 后，在 iPad 弹窗点 <strong>「信任」</strong> 并输锁屏密码；再进 iPad
+          <strong>设置 → 隐私与安全性 → 开发者模式</strong> 打开开关并按提示重启一次。
+        </li>
+        <li>
+          <strong>点「一键导入、签装并开启自动续期」</strong>：
+          助手会自动导入干净的工程、为你的账号生成不冲突的专属签名、编译并直接装到 iPad 桌面，最后自动开启后台每 3.5 天纯 Wi-Fi 续期（首次编译需下载 WebRTC 组件，大约 1–2 分钟）。
+        </li>
+        <li>
+          <strong>首次打开前在 iPad 上信任一次证书</strong>：
+          若点开 iPad 桌面「澄镜」提示「不受信任的开发者」，前往 iPad
+          <strong>设置 → 通用 → VPN 与设备管理</strong>，点你的 Apple ID 选 <strong>「信任」</strong>，再打开「澄镜」扫右侧二维码即可秒连！
+        </li>
+        <li>
+          <strong>日常如何维护？</strong>：
+          平时不用管！只要 Mac 开着、iPad 回家连上同一个 Wi-Fi，后台会自动静默续期且配对记录不丢；若出差超 7 天没回家，可先用 Safari 主屏幕图标应急。如果极少数情况下自动识别不到团队，可点「在 Xcode 中打开工程」在 Signing 里手动点一下你的团队后回来重试。
+        </li>
+      </ol>
+      <div class="modal-foot">
+        <button class="btn" data-open="xcode_appstore">去 App Store 装 Xcode</button>
+        <button class="btn" data-open="open_xcode">打开 Xcode 登录账号</button>
+        <button class="btn btn-primary" data-close-modal>我知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

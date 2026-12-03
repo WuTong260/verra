@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="icon" href="icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="theme-color" content="#000000">
+  <link rel="stylesheet" href="verra.css">
+  <title>澄镜 · Verra</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #000;
+      --surface: rgb(22 23 26 / 0.78);
+      --surface-solid: #16171a;
+      --surface-hover: rgb(255 255 255 / 0.08);
+      --surface-active: rgb(255 255 255 / 0.13);
+      --border: rgb(255 255 255 / 0.09);
+      --text: #f2f3f5;
+      --text-dim: #a8acb5;
+      --accent: #5cb2ff;
+      --accent-ink: #04121f;
+      --good: #6fdc8c;
+      --warn: #f2c14e;
+      --bad: #ff7a7a;
+      --radius: 14px;
+      --radius-sm: 9px;
+      --shadow: 0 10px 30px rgb(0 0 0 / 0.45), 0 2px 6px rgb(0 0 0 / 0.35);
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+      --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      --top: max(10px, env(safe-area-inset-top));
+      --right: max(10px, env(safe-area-inset-right));
+    }
+    html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; overscroll-behavior: none; }
+    body { font: 14px/1.4 var(--font); color: var(--text); -webkit-user-select: none; user-select: none; -webkit-font-smoothing: antialiased; }
+    ::selection { background: rgb(92 178 255 / 0.35); color: var(--text); }
+    input, textarea { caret-color: var(--accent); }
+    .hidden { display: none !important; }
+    .glass {
+      background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
+      -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4);
+    }
+
+    /* One canvas per streamed display: side by side in landscape, stacked in portrait. */
+    #screens {
+      position: fixed; inset: 0; display: flex; flex-direction: row; gap: 2px;
+      touch-action: none; transform-origin: 0 0; will-change: transform;
+    }
+    /* In iPadOS Home Screen standalone mode, keep the desktop clear of the translucent
+       status bar blur and span the full screen height down to the bottom edge. */
+    @media (display-mode: standalone) {
+      html, body { height: 100vh; height: 100dvh; }
+      #screens { top: env(safe-area-inset-top); bottom: 0; height: auto; }
+    }
+    /* Side-by-side Mac displays stack on a portrait iPad (order kept); stacked ones always stack. */
+    @media (orientation: portrait) { #screens { flex-direction: column; } }
+    #screens[data-arrange="column"] { flex-direction: column; }
+    #screens > video::-webkit-media-controls { display: none !important; }
+    #screens > canvas, #screens > video {
+      flex: 1 1 0; min-width: 0; min-height: 0; width: 100%; height: 100%;
+      object-fit: contain; touch-action: none; outline: none;
+      /* The remote pointer is in the video (or, where the host supports it, cursor.js sets a
+         CSS cursor of its image on the display it's on); a second local one would trail it. */
+      cursor: none;
+    }
+    /* Holds keyboard focus; on iPad, focusing it brings up the on-screen keyboard. */
+    #keys {
+      position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0;
+      font-size: 16px; border: 0; padding: 0; resize: none; pointer-events: none;
+    }
+
+    /* Connection state, over the dimmed last frame. */
+    #status {
+      position: fixed; inset: 0; display: grid; place-items: center; padding: 24px;
+      background: rgb(0 0 0 / 0.45);
+      -webkit-backdrop-filter: blur(14px) saturate(0.8); backdrop-filter: blur(14px) saturate(0.8);
+      transition: opacity 320ms var(--ease-out), visibility 320ms;
+    }
+    #status.gone { opacity: 0; visibility: hidden; pointer-events: none; }
+    #status .card { display: grid; justify-items: center; gap: 6px; padding: 26px 30px 24px; border-radius: 18px; text-align: center; min-width: 240px; }
+    #status-title { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+    #status-detail { color: var(--text-dim); font-size: 13px; max-width: 34ch; }
+    /* A sheen travelling across a thin glass rail: the one moving thing while waiting. */
+    #status .rail {
+      position: relative; width: 132px; height: 3px; margin-top: 12px; border-radius: 3px; overflow: hidden;
+      background: rgb(255 255 255 / 0.08);
+    }
+    #status .rail::after {
+      content: ""; position: absolute; inset: 0; width: 45%;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      animation: sheen 1.4s var(--ease-out) infinite;
+    }
+    #status[data-state="error"] .rail::after { background: linear-gradient(90deg, transparent, var(--bad), transparent); }
+    @keyframes sheen { from { transform: translateX(-100%); } to { transform: translateX(230%); } }
+
+    /* Drawing on the screen: above the screens, below the toolbar. It only takes the
+       pointer in draw mode. */
+    #annotate { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; touch-action: none; }
+    #annotate.drawing { pointer-events: auto; cursor: crosshair; }
+    #draw-palette {
+      position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+      display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 999px;
+    }
+    #draw-palette .swatch {
+      width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 2px solid transparent;
+      background: var(--swatch); cursor: pointer; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.3);
+    }
+    #draw-palette .swatch[aria-pressed="true"] { border-color: var(--text); }
+    #draw-palette button:not(.swatch) {
+      padding: 6px 12px; border: 0; border-radius: 999px; background: var(--surface-hover);
+      color: var(--text); font: inherit; font-size: 13px; cursor: pointer;
+    }
+    #btn-record[aria-pressed="true"] { color: var(--bad); }
+
+    #hud {
+      position: fixed; top: var(--top); left: max(10px, env(safe-area-inset-left));
+      display: grid; gap: 1px; padding: 8px 11px; border-radius: var(--radius-sm);
+      font: 11.5px/1.45 var(--mono); font-variant-numeric: tabular-nums; color: var(--text-dim);
+      pointer-events: none; contain: layout paint;
+    }
+    #hud b { color: var(--text); font-weight: 600; }
+    #hud .good { color: var(--good); }
+    #hud .warn { color: var(--warn); }
+    #hud .bad { color: var(--bad); }
+
+    #toolbar {
+      position: fixed; top: var(--top); right: var(--right);
+      display: flex; gap: 2px; padding: 4px; border-radius: var(--radius);
+      /* Many tools on a phone: wrap onto a second row rather than run off screen. */
+      flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - var(--right) - 10px); box-sizing: border-box;
+      transition: transform 420ms var(--ease-out), opacity 420ms var(--ease-out);
+    }
+    /* Hidden (from its last button): slid up out of sight. */
+    #toolbar.tucked { transform: translateY(calc(-100% - var(--top) - 8px)); opacity: 0; }
+    /* Brings it back: a small tab where the toolbar's right end was. */
+    #toolbar-show {
+      position: fixed; top: max(6px, env(safe-area-inset-top)); right: var(--right);
+      display: grid; place-items: center; width: 48px; height: 26px; padding: 0; border: 0; border-radius: 999px;
+      color: var(--text-dim); cursor: pointer; animation: rise-down 300ms var(--ease-out);
+    }
+    #toolbar-show:hover { color: var(--text); background: var(--surface-hover); }
+    /* Installed on a desktop with the title bar given over to the app: the toolbar lives in
+       it, beside the window's own controls, and the empty rest of it drags the window. */
+    #titlebar { display: none; }
+    @media (display-mode: window-controls-overlay) {
+      #titlebar {
+        display: block; position: fixed; left: env(titlebar-area-x, 0); top: env(titlebar-area-y, 0);
+        width: env(titlebar-area-width, 100%); height: env(titlebar-area-height, 36px);
+        -webkit-app-region: drag; app-region: drag;
+      }
+      #screens { top: env(titlebar-area-height, 36px); }
+      #toolbar {
+        top: env(titlebar-area-y, 0); right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+        height: env(titlebar-area-height, 36px); padding: 0 4px; align-items: center; flex-wrap: nowrap;
+        border: 0; border-radius: 0; background: transparent; box-shadow: none;
+        -webkit-backdrop-filter: none; backdrop-filter: none; -webkit-app-region: no-drag; app-region: no-drag;
+      }
+      #toolbar.tucked { transform: none; opacity: 1; }
+      #toolbar button { width: 32px; height: calc(env(titlebar-area-height, 36px) - 6px); }
+      #toolbar svg { width: 17px; height: 17px; }
+      #btn-hide-toolbar, #toolbar-show { display: none !important; }
+      .panel { top: calc(env(titlebar-area-height, 36px) + 6px); }
+    }
+    #toolbar-show svg { width: 18px; height: 18px; }
+    [data-input="touch"] #toolbar-show { width: 56px; height: 32px; }
+    @keyframes rise-down { from { opacity: 0; transform: translateY(-8px); } }
+    /* Related buttons sit together, with a hairline between groups; a group with
+       nothing to show (e.g. no sound on this host) disappears. */
+    .tb-group { position: relative; display: flex; align-items: center; }
+    .tb-items { display: flex; align-items: center; gap: 2px; }
+    .tb-trigger { display: none !important; }
+    .tb-group[data-n="0"] { display: none; }
+    .tb-group + .tb-group::before {
+      content: ""; flex: none; align-self: center; width: 1px; height: 20px; margin: 0 5px;
+      background: var(--border);
+    }
+    /* Phones: each group is one button with its buttons in a dropdown (labelled); a group
+       with a single button shows it directly. Lit while something in it is on. */
+    @media (max-width: 640px), (max-height: 500px) and (hover: none) {
+      #toolbar { flex-wrap: nowrap; }
+      .tb-group + .tb-group::before { margin: 0 2px; }
+      .tb-group:not([data-n="1"]) .tb-trigger { display: grid !important; }
+      .tb-group:has(.tb-items [aria-pressed="true"]) .tb-trigger { color: var(--accent); }
+      /* Anchored to the toolbar (fixed, at the right), not the group: a group near the
+         toolbar's left end would push its dropdown off the screen. */
+      .tb-group { position: static; }
+      .tb-group:not([data-n="1"]) .tb-items {
+        display: none; position: absolute; top: calc(100% + 8px); right: 0; z-index: 5;
+        max-width: calc(100vw - 2 * var(--right)); max-height: calc(100dvh - var(--top) - 80px); overflow-y: auto;
+        flex-direction: column; align-items: stretch; gap: 0; min-width: 200px; padding: 6px;
+        border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
+        -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4);
+        transform-origin: top right; animation: open 200ms var(--ease-out);
+      }
+      .tb-group.open .tb-items { display: flex; }
+      .tb-group.open .tb-trigger { background: var(--surface-active); }
+      #toolbar .tb-group:not([data-n="1"]) .tb-items button {
+        display: flex; justify-content: flex-start; gap: 12px; width: auto; height: 44px; padding: 0 12px;
+      }
+      #toolbar .tb-group:not([data-n="1"]) .tb-items button::after {
+        content: attr(data-label); font-size: 15px; white-space: nowrap;
+      }
+      #toolbar .tb-group:not([data-n="1"]) .tb-items button[aria-pressed="true"]::after { content: attr(data-label) " · on"; }
+    }
+    #toolbar button {
+      display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+      border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+    #toolbar button:hover { background: var(--surface-hover); }
+    #toolbar button:active, #toolbar button[aria-expanded="true"] { background: var(--surface-active); }
+    #toolbar button[aria-pressed="true"] { color: var(--accent); }
+    #toolbar button:focus-visible, #toolbar-show:focus-visible, #thumbs button:focus-visible, #thumbs-show:focus-visible, .panel button:focus-visible, .toast button:focus-visible, #zoom-pill button:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: -2px;
+    }
+    #toolbar svg { width: 20px; height: 20px; }
+
+    .panel {
+      position: fixed; top: calc(var(--top) + 56px); right: var(--right);
+      min-width: 252px; max-width: min(320px, calc(100vw - 20px)); padding: 6px; border-radius: var(--radius);
+      /* Long menus scroll instead of running off a short screen. */
+      max-height: calc(100dvh - var(--top) - 66px); overflow-y: auto; overscroll-behavior: contain;
+      transform-origin: top right; animation: open 220ms var(--ease-out);
+    }
+    @keyframes open { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+    .panel button {
+      display: flex; justify-content: space-between; align-items: center; gap: 16px; width: 100%;
+      padding: 10px 12px; border: 0; border-radius: var(--radius-sm); background: transparent;
+      color: var(--text); font: inherit; text-align: left; cursor: pointer;
+    }
+    .panel button:hover { background: var(--surface-hover); }
+    .panel button[aria-checked="true"] { background: rgb(92 178 255 / 0.12); }
+    .panel button[aria-checked="true"] .meta { color: var(--accent); }
+    .panel button:disabled { cursor: default; color: var(--text-dim); }
+    .panel button:disabled:hover { background: transparent; }
+    .panel .meta { color: var(--text-dim); font-size: 12px; white-space: nowrap; }
+    .panel .note { margin: 2px 12px 8px; max-width: 34ch; color: var(--text-dim); font-size: 12px; line-height: 1.45; }
+    .panel hr { margin: 4px 6px; border: 0; border-top: 1px solid var(--border); }
+
+    #zoom-pill {
+      position: fixed; left: 50%; top: var(--top); transform: translateX(-50%);
+      display: flex; align-items: center; gap: 10px; padding: 5px 5px 5px 14px; border-radius: 999px;
+      font-variant-numeric: tabular-nums; font-weight: 600;
+    }
+    #zoom-pill button {
+      padding: 5px 11px; border: 0; border-radius: 999px; background: var(--surface-hover);
+      color: var(--text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+    }
+    #zoom-pill button:hover { background: var(--surface-active); }
+    /* Phones: the toolbar fills the top, so the pill sits just below it. */
+    @media (max-width: 640px), (max-height: 500px) and (hover: none) {
+      #zoom-pill { top: calc(var(--top) + 54px); transition: top 420ms var(--ease-out); }
+      /* With the toolbar hidden, up into its place. */
+      body:has(#toolbar.tucked) #zoom-pill { top: var(--top); }
+    }
+
+    #toasts {
+      position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+      display: flex; flex-direction: column; gap: 8px; align-items: center; width: min(440px, calc(100vw - 32px));
+    }
+    .toast {
+      display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box;
+      padding: 10px 8px 10px 14px; border-radius: var(--radius);
+      animation: rise 300ms var(--ease-out);
+      transition: opacity 180ms ease, transform 180ms ease;
+    }
+    .toast.leaving { opacity: 0; transform: translateY(6px); }
+    @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+    .toast .icon { flex: none; width: 18px; height: 18px; color: var(--accent); }
+    .toast.error .icon { color: var(--bad); }
+    .toast .text {
+      flex: 1; min-width: 0; overflow: hidden; line-height: 1.35;
+      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere;
+    }
+    .toast progress {
+      width: 84px; height: 4px; border: 0; border-radius: 4px; overflow: hidden; appearance: none;
+      background: rgb(255 255 255 / 0.1);
+    }
+    .toast progress::-webkit-progress-bar { background: rgb(255 255 255 / 0.1); }
+    .toast progress::-webkit-progress-value { background: var(--accent); border-radius: 4px; }
+    .toast progress::-moz-progress-bar { background: var(--accent); }
+    .toast .action {
+      padding: 6px 13px; border: 0; border-radius: var(--radius-sm); background: var(--accent);
+      color: var(--accent-ink); font: inherit; font-weight: 650; cursor: pointer;
+    }
+    .toast .action:hover { filter: brightness(1.08); }
+    .toast .close {
+      flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0;
+      border-radius: 50%; background: transparent; color: var(--text-dim); cursor: pointer;
+    }
+    .toast .close:hover { background: var(--surface-hover); color: var(--text); }
+    .toast .close svg { width: 14px; height: 14px; }
+
+    #auth {
+      position: fixed; inset: 0; display: grid; place-items: center; padding: 16px;
+      background: rgb(0 0 0 / 0.55);
+      -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    }
+    #auth form {
+      display: grid; gap: 12px; width: min(380px, 100%); box-sizing: border-box; padding: 24px; border-radius: 18px;
+      animation: rise 320ms var(--ease-out);
+    }
+    #auth .mark { width: 34px; height: 34px; color: var(--accent); }
+    #auth h1 { margin: 2px 0 0; font-size: 19px; letter-spacing: -0.015em; }
+    #auth p { margin: 0; color: var(--text-dim); line-height: 1.5; }
+    #auth code { font: 12.5px var(--mono); color: var(--text); }
+    #auth input {
+      padding: 11px 13px; border-radius: var(--radius-sm); border: 1px solid var(--border);
+      background: rgb(0 0 0 / 0.35); color: var(--text); font: 15px var(--mono); -webkit-user-select: text; user-select: text;
+      transition: border-color 140ms ease;
+    }
+    #auth input:focus { outline: none; border-color: var(--accent); }
+    #auth input[aria-invalid="true"] { border-color: var(--bad); }
+    #auth .error { color: var(--bad); font-size: 13px; }
+    #auth button {
+      padding: 11px; border: 0; border-radius: var(--radius-sm); background: var(--accent); color: var(--accent-ink);
+      font: inherit; font-weight: 650; cursor: pointer;
+    }
+    #auth button:hover { filter: brightness(1.08); }
+    #auth button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+    /* Phones: the full toolbar is wider than the screen; tighten it, scroll as a last resort. */
+    @media (max-width: 440px) {
+      #toolbar { gap: 0; padding: 3px; max-width: calc(100vw - 2 * var(--right)); }
+      #toolbar::-webkit-scrollbar { display: none; }
+      #toolbar button { width: 34px; height: 36px; flex: none; }
+      #toolbar svg { width: 18px; height: 18px; }
+    }
+    /* The host's shell, over the lower part of the screen. */
+    #terminal {
+      position: fixed; left: max(10px, env(safe-area-inset-left)); right: var(--right); bottom: max(10px, env(safe-area-inset-bottom));
+      height: var(--term-height, min(420px, 55vh)); max-height: calc(100dvh - 20px);
+      display: grid; grid-template-rows: auto 1fr; border-radius: var(--radius); overflow: hidden;
+      animation: rise 300ms var(--ease-out);
+    }
+    #terminal.full {
+      top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left));
+      right: max(10px, env(safe-area-inset-right)); height: auto; max-height: none;
+    }
+    /* Drag the top edge to resize. */
+    #terminal-grip {
+      position: absolute; top: 0; left: 0; right: 0; height: 8px; cursor: ns-resize; touch-action: none; z-index: 1;
+    }
+    #terminal-grip::after {
+      content: ''; position: absolute; top: 3px; left: 50%; width: 36px; height: 3px; margin-left: -18px;
+      border-radius: 2px; background: var(--border); transition: background-color 140ms ease;
+    }
+    #terminal-grip:hover::after, #terminal.resizing #terminal-grip::after { background: var(--text-dim); }
+    #terminal.full #terminal-grip { display: none; }
+    #terminal.resizing { animation: none; -webkit-user-select: none; user-select: none; }
+    #terminal header { cursor: default; }
+    #terminal header {
+      display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 14px;
+      color: var(--text-dim); font-size: 12.5px; border-bottom: 1px solid var(--border);
+    }
+    #terminal header span { flex: 1; }
+    #terminal header button {
+      padding: 5px 10px; border: 0; border-radius: var(--radius-sm); background: transparent;
+      color: var(--text); font: inherit; cursor: pointer;
+    }
+    #terminal header button:hover { background: var(--surface-hover); }
+    #terminal-screen { min-height: 0; padding: 6px 4px 4px 10px; background: #0b0c0e; -webkit-user-select: text; user-select: text; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+    }
+    /* File browser: a sheet over the screen (bottom sheet on a phone). */
+    #files {
+      position: fixed; z-index: 30; top: calc(var(--top) + 56px); right: var(--right);
+      width: min(620px, calc(100vw - 20px)); height: min(70dvh, 640px); box-sizing: border-box;
+      display: grid; grid-template-rows: auto auto 1fr auto auto; border-radius: 18px; overflow: hidden;
+      transform-origin: top right; animation: open 220ms var(--ease-out);
+    }
+    @media (max-width: 560px) {
+      #files { top: auto; bottom: 0; right: 0; width: 100vw; height: 82dvh; border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+    }
+    #files header { display: flex; align-items: center; gap: 6px; padding: 12px 10px 4px 14px; min-width: 0; }
+    #files .crumbs { display: flex; align-items: center; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; font-size: 15px; }
+    #files .crumbs::-webkit-scrollbar { display: none; }
+    #files .crumbs button { flex: none; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 6px; border: 0; border-radius: 7px; background: transparent; color: var(--text-dim); font: inherit; cursor: pointer; }
+    #files .crumbs button:hover { background: var(--surface-hover); color: var(--text); }
+    #files .crumbs button[aria-current] { color: var(--text); font-weight: 650; }
+    #files .crumbs .sep { color: var(--text-dim); opacity: 0.6; }
+    #files button { -webkit-tap-highlight-color: transparent; }
+    #files header .act { padding: 7px; }
+    #files .close { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 9px; background: transparent; color: var(--text-dim); cursor: pointer; }
+    #files .close:hover { background: var(--surface-hover); color: var(--text); }
+    #files .icon, #files .close svg, #files .act svg, #files .search svg { width: 18px; height: 18px; flex: none; }
+    #files .bar { display: flex; align-items: center; gap: 6px; padding: 4px 10px 10px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+    #files .quick { display: flex; gap: 4px; flex-wrap: wrap; }
+    #files .quick button { padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--text-dim); font: inherit; font-size: 12.5px; cursor: pointer; }
+    #files .quick button:hover { color: var(--text); background: var(--surface-hover); }
+    #files .quick button.on { color: var(--accent-ink); background: var(--accent); border-color: transparent; font-weight: 600; }
+    #files .search { flex: 1; min-width: 120px; display: flex; align-items: center; gap: 6px; padding: 0 9px; border: 1px solid var(--border); border-radius: 9px; background: rgb(0 0 0 / 0.25); color: var(--text-dim); }
+    #files .search input { flex: 1; min-width: 0; padding: 7px 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px; outline: none; -webkit-user-select: text; user-select: text; }
+    #files .act { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+    #files .act:hover:not(:disabled) { background: var(--surface-hover); }
+    #files .act:disabled { color: var(--text-dim); opacity: 0.55; cursor: default; }
+    #files .act[aria-pressed="true"] { color: var(--accent); }
+    #files .act.primary:not(:disabled) { background: var(--accent); color: var(--accent-ink); font-weight: 650; }
+    #files .scroll { position: relative; overflow-y: auto; overscroll-behavior: contain; outline: none; contain: strict; }
+    #files .spacer { position: relative; }
+    #files .item {
+      position: absolute; left: 0; top: 0; box-sizing: border-box; display: grid; align-items: center; cursor: default;
+      border-radius: 10px; -webkit-user-select: none; user-select: none; contain: layout paint;
+    }
+    #files[data-view="list"] .item { width: calc(100% - 12px); margin: 0 6px; height: 44px; grid-template-columns: 34px 1fr auto; gap: 10px; padding: 0 10px; }
+    #files[data-view="grid"] .item { width: 108px; height: 120px; margin: 4px; grid-template-rows: 72px auto auto; justify-items: center; align-content: start; gap: 2px; padding: 8px 6px; text-align: center; }
+    #files .item:hover { background: var(--surface-hover); }
+    #files .item.selected { background: rgb(92 178 255 / 0.18); }
+    #files .item .pic { display: grid; place-items: center; width: 34px; height: 34px; color: var(--text-dim); }
+    #files[data-view="grid"] .item .pic { width: 72px; height: 72px; }
+    #files[data-view="grid"] .item .icon { width: 44px; height: 44px; stroke-width: 1.3; }
+    #files .item .kind-folder { color: var(--accent); }
+    #files .item .thumb { max-width: 100%; max-height: 100%; border-radius: 5px; object-fit: contain; box-shadow: 0 1px 3px rgb(0 0 0 / 0.4); }
+    #files .item .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+    #files[data-view="grid"] .item .name { width: 100%; font-size: 12px; }
+    #files .item .meta { color: var(--text-dim); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    #files[data-view="grid"] .item .meta { display: none; }
+    #files .empty { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; color: var(--text-dim); font-size: 13px; text-align: center; }
+    #files .prompt { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--border); }
+    #files .prompt label { color: var(--text-dim); font-size: 13px; white-space: nowrap; }
+    #files .prompt input { flex: 1; min-width: 0; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--border); background: rgb(0 0 0 / 0.35); color: var(--text); font: inherit; -webkit-user-select: text; user-select: text; }
+    #files .prompt button { padding: 7px 12px; border: 0; border-radius: 9px; background: var(--surface-hover); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+    #files .prompt button[type="submit"] { background: var(--accent); color: var(--accent-ink); font-weight: 650; }
+    #files footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 10px 14px; border-top: 1px solid var(--border); min-width: 0; }
+    #files .status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-dim); font-size: 12.5px; }
+    #files .actions { display: flex; gap: 4px; flex: none; }
+    #files .drop { position: absolute; inset: 8px; display: grid; place-content: center; justify-items: center; gap: 8px; border: 2px dashed var(--accent); border-radius: 14px; background: rgb(10 20 35 / 0.82); color: var(--text); font-weight: 600; pointer-events: none; }
+    #files .drop svg { width: 34px; height: 34px; color: var(--accent); }
+    [data-input="touch"] #files[data-view="list"] .item { height: 46px; }
+    @media (prefers-reduced-motion: reduce) { #files { animation: none; } }
+    /* Chat */
+    #btn-chat, #btn-device { position: relative; }
+    /* The host's pointer where something other than this device's mouse put it (cursor.js). */
+    #remote-cursor {
+      position: fixed; left: 0; top: 0; pointer-events: none; z-index: 3;
+      background: no-repeat 0 0 / 100% 100%; will-change: transform;
+    }
+    /* Trackpad mode's cursor, drawn here at once so moving it never waits on the video. */
+    #tp-cursor {
+      position: fixed; left: 0; top: 0; width: 16px; height: 24px; pointer-events: none; z-index: 3;
+      will-change: transform; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5));
+    }
+    #tp-cursor svg { width: 100%; height: 100%; display: block; }
+    #tp-cursor.down svg { transform: scale(0.85); transform-origin: 0 0; }
+    /* Keyboard and mouse mode: the picture is hidden (and paused), the screen is a trackpad. */
+    #pad-hint {
+      display: none; position: fixed; inset: 0; z-index: 2; pointer-events: none; flex-direction: column;
+      align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center;
+      color: rgb(255 255 255 / 0.5); font-size: 15px; line-height: 1.4;
+    }
+    #pad-hint strong { color: rgb(255 255 255 / 0.85); font-size: 18px; font-weight: 600; }
+    #pad-hint button {
+      pointer-events: auto; margin-top: 10px; padding: 10px 18px; border-radius: 12px; font: inherit;
+      color: rgb(255 255 255 / 0.85); background: rgb(255 255 255 / 0.08); border: 1px solid rgb(255 255 255 / 0.2);
+    }
+    body.pad #pad-hint { display: flex; }
+    body.pad #screens { opacity: 0; }
+    body.pad #tp-cursor { display: none; }
+    body.pad #thumbs { display: none; }
+    #btn-device.hint::before { content: ""; position: absolute; top: 8px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+    #btn-chat .dot { position: absolute; top: 8px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+    #chat-panel { display: grid; gap: 8px; width: min(320px, calc(100vw - 20px)); box-sizing: border-box; }
+    #chat-panel .chat-log { list-style: none; margin: 0; padding: 4px 6px; max-height: 40vh; overflow-y: auto; display: grid; gap: 6px; -webkit-user-select: text; user-select: text; }
+    #chat-panel .chat-log li { display: grid; gap: 1px; }
+    #chat-panel .chat-log b { font-size: 12px; font-weight: 600; color: var(--text-dim); }
+    #chat-panel .chat-log li.mine b { color: var(--accent); }
+    #chat-panel .chat-log span { overflow-wrap: anywhere; }
+    #chat-panel .chat-form { display: flex; gap: 6px; }
+    #chat-panel .chat-form input { flex: 1; min-width: 0; padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: rgb(0 0 0 / 0.35); color: var(--text); font: inherit; -webkit-user-select: text; user-select: text; }
+    #chat-panel .chat-form button { width: auto; padding: 8px 12px; background: var(--accent); color: var(--accent-ink); font-weight: 650; justify-content: center; }
+    #chat-panel .chat-form button:hover { background: var(--accent); filter: brightness(1.08); }
+    /* An agent at work (glass mcp): status top left, its questions below, a marker where it points. */
+    #agent-dock {
+      position: fixed; top: var(--top); left: max(10px, env(safe-area-inset-left));
+      display: grid; gap: 8px; justify-items: start; width: min(460px, calc(100vw - 20px));
+      max-height: calc(100dvh - var(--top) - 20px); overflow-y: auto;
+      /* Only its cards take touches; the space around them stays the remote screen's. */
+      pointer-events: none;
+    }
+    #agent-dock > * { pointer-events: auto; }
+    #agent-bar {
+      display: flex; align-items: flex-start; gap: 4px; padding: 4px 4px 4px 12px; border-radius: var(--radius);
+      max-width: 100%; box-sizing: border-box; font-size: 13px;
+    }
+    #agent-bar details { flex: 1; min-width: 0; padding: 7px 0; }
+    #agent-bar summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
+    #agent-bar summary::-webkit-details-marker { display: none; }
+    #agent-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #agent-bar .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: agent-breathe 1.6s ease-in-out infinite; }
+    #agent-bar[data-state="paused"] .dot { background: var(--warn); animation: none; }
+    #agent-bar[data-state="stopped"] .dot { background: var(--bad); animation: none; }
+    @keyframes agent-breathe { 50% { opacity: 0.35; } }
+    #agent-recent { margin: 8px 0 2px; padding-left: 18px; color: var(--text-dim); font-size: 12.5px; display: grid; gap: 3px; }
+    #agent-bar button {
+      flex: none; padding: 7px 11px; border: 0; border-radius: var(--radius-sm); background: transparent;
+      color: var(--text); font: inherit; cursor: pointer;
+    }
+    #agent-bar button:hover { background: var(--surface-hover); }
+    #agent-stop { color: var(--bad) !important; }
+    #agent-bar[data-state="stopped"] #agent-stop { color: var(--text) !important; }
+    #agent-asks { display: grid; gap: 8px; width: min(380px, 100%); }
+    #agent-asks:empty { display: none; }
+    .agent-ask { padding: 14px; border-radius: var(--radius); animation: rise 300ms var(--ease-out); }
+    .agent-ask strong { display: block; font-size: 13px; color: var(--accent); }
+    .agent-ask p { margin: 6px 0 10px; font-size: 14.5px; line-height: 1.4; }
+    .agent-ask p.dim { color: var(--text-dim); font-size: 13px; margin: 0; }
+    .agent-ask input {
+      width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+      background: rgb(0 0 0 / 0.25); color: var(--text); font: inherit; font-size: 14px;
+    }
+    .agent-ask .row { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
+    .agent-ask button {
+      padding: 8px 14px; border: 0; border-radius: var(--radius-sm); background: var(--surface-hover);
+      color: var(--text); font: inherit; font-size: 14px; cursor: pointer;
+    }
+    .agent-ask button.primary { background: var(--accent); color: var(--accent-ink); font-weight: 650; }
+    .agent-ask .row.choices { justify-content: flex-start; }
+    .agent-ask button.choice { min-width: 56px; font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
+    .agent-ask .row.choices button:last-child { margin-left: auto; }
+    #agent-marker {
+      position: fixed; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%;
+      border: 2px solid var(--accent); box-shadow: 0 0 0 2px rgb(0 0 0 / 0.35); pointer-events: none;
+    }
+    #agent-marker.pulse { animation: agent-ping 900ms var(--ease-out) forwards; }
+    @keyframes agent-ping { from { opacity: 1; scale: 0.6; } 60% { opacity: 1; scale: 1; } to { opacity: 0; scale: 1.5; } }
+    #agent-bar button:focus-visible, .agent-ask button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    /* Display previews along the bottom, in the band below the picture when there's room. */
+    #thumbs {
+      position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+      display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: var(--radius);
+      max-width: calc(100vw - 20px); animation: thumbs-rise 300ms var(--ease-out);
+    }
+    @keyframes thumbs-rise { from { opacity: 0; transform: translate(-50%, 10px); } }
+    #thumbs-list { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+    #thumbs-list::-webkit-scrollbar { display: none; }
+    #thumbs .thumb {
+      flex: none; display: grid; justify-items: center; gap: 4px; padding: 4px; border: 0; border-radius: var(--radius-sm);
+      background: transparent; color: var(--text-dim); font: inherit; font-size: 11.5px; cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+    #thumbs .thumb:hover { background: var(--surface-hover); color: var(--text); }
+    #thumbs .frame {
+      display: grid; place-items: center; height: 60px; min-width: 60px; max-width: 120px; overflow: hidden;
+      border-radius: 6px; background: rgb(255 255 255 / 0.06); box-shadow: 0 0 0 1px var(--border);
+      transition: box-shadow 140ms ease;
+    }
+    #thumbs .frame img { width: 100%; height: 100%; object-fit: cover; }
+    #thumbs .frame img:not([src]) { visibility: hidden; }
+    #thumbs .all .frame { aspect-ratio: 4 / 3; color: var(--text-dim); }
+    #thumbs .all svg { width: 26px; height: 26px; }
+    #thumbs .thumb[aria-current="true"] { color: var(--text); }
+    #thumbs .thumb[aria-current="true"] .frame { box-shadow: 0 0 0 2px var(--accent); }
+    #thumbs .name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #thumbs-hide, #thumbs-show {
+      display: grid; place-items: center; border: 0; color: var(--text-dim); cursor: pointer; padding: 0;
+    }
+    #thumbs-hide { align-self: stretch; width: 26px; border-radius: var(--radius-sm); background: transparent; }
+    #thumbs-hide:hover, #thumbs-show:hover { color: var(--text); background: var(--surface-hover); }
+    #thumbs-hide svg { width: 16px; height: 16px; }
+    #thumbs-show {
+      position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+      width: 44px; height: 28px; border-radius: 999px;
+    }
+    #thumbs-show svg { width: 20px; height: 20px; }
+    /* Above the shortcut bar when that's showing too. */
+    body:has(#shortcut-bar:not(.hidden)) :is(#thumbs, #thumbs-show) { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 58px); }
+    #shortcut-bar {
+      position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+      display: flex; gap: 2px; padding: 4px; border-radius: var(--radius); max-width: calc(100vw - 20px); overflow-x: auto;
+    }
+    #shortcut-bar button {
+      flex: none; min-width: 44px; height: 38px; padding: 0 10px; border: 0; border-radius: var(--radius-sm);
+      background: transparent; color: var(--text); font: 600 14px var(--font); cursor: pointer;
+    }
+    #shortcut-bar button:active { background: var(--surface-active); }
+    #auth .sso { display: block; padding: 11px; border-radius: var(--radius-sm); border: 1px solid var(--border); color: var(--text); text-align: center; text-decoration: none; font-weight: 600; }
+    #auth .sso:hover { background: var(--surface-hover); }
+    #auth .ldap { display: grid; gap: 10px; padding-top: 6px; border-top: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+  <div id="screens"></div>
+  <textarea id="keys" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Keyboard input"></textarea>
+  <div id="hud" class="glass hidden" aria-hidden="true"></div>
+  <div id="status" data-state="connecting" role="status" aria-live="polite">
+    <div class="card glass">
+      <div id="status-title">Connecting</div>
+      <div id="status-detail"></div>
+      <div class="rail" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <div id="titlebar" aria-hidden="true"></div>
+  <div id="pad-hint" role="status">
+    <strong>Keyboard and mouse mode</strong>
+    <span>Drag to move the pointer · tap to click · two fingers to scroll</span>
+    <span>The picture is paused on this device.</span>
+    <button id="pad-exit" type="button">Show the screen</button>
+  </div>
+  <div id="remote-cursor" class="hidden" aria-hidden="true"></div>
+  <div id="tp-cursor" class="hidden" aria-hidden="true"><svg viewBox="0 0 16 24"><path d="M1 1v19l5-5 3.5 7.5 3-1.4L9 13.6h7z" fill="#000" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg></div>
+  <nav id="toolbar" class="glass" aria-label="澄镜远控工具">
+    <div class="tb-group" id="tb-machines" role="group" aria-label="Machines and displays">
+      <button class="tb-trigger" type="button" title="Machines and displays" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button>
+      <div class="tb-items">
+        <button id="btn-machines" title="Machines" aria-haspopup="true" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="13" height="9" rx="1.5"/><rect x="9" y="12" width="13" height="9" rx="1.5"/></svg>
+        </button>
+        <button id="btn-displays" title="Displays" aria-haspopup="true" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="tb-group" id="tb-input" role="group" aria-label="Input">
+      <button class="tb-trigger" type="button" title="Input" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
+      <div class="tb-items">
+        <button id="btn-keyboard" title="Keyboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>
+        </button>
+        <button id="btn-trackpad" title="Trackpad mode" aria-pressed="false" class="hidden">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 15h18M12 15v5"/></svg>
+        </button>
+        <button id="btn-shortcuts" title="Mac shortcuts" aria-haspopup="true" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6z"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="tb-group" id="tb-sound" role="group" aria-label="Sound">
+      <button class="tb-trigger" type="button" title="Sound" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+      <div class="tb-items">
+        <button id="btn-audio" title="Audio" class="hidden">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path id="audio-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+        </button>
+        <button id="btn-mic" title="Microphone" class="hidden" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="tb-group" id="tb-files" role="group" aria-label="Files">
+      <button class="tb-trigger" type="button" title="Files" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
+      <div class="tb-items">
+        <button id="btn-upload" title="Send files to the computer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+        </button>
+        <button id="btn-download" title="Get files from the computer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+        </button>
+        <button id="btn-files" title="Files on the computer" class="hidden" aria-haspopup="dialog" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="tb-group" id="tb-together" role="group" aria-label="Together">
+      <button class="tb-trigger" type="button" title="Together" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/></svg></button>
+      <div class="tb-items">
+        <button id="btn-record" title="Record on the host" aria-pressed="false" class="hidden">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle id="record-dot" cx="12" cy="12" r="4" fill="currentColor"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="tb-group" id="tb-tools" role="group" aria-label="Tools">
+      <button class="tb-trigger" type="button" title="Tools" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg></button>
+      <div class="tb-items">
+        <button id="btn-terminal" title="Terminal" aria-pressed="false" class="hidden">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg>
+        </button>
+        <button id="btn-ports" title="Forwarded ports" aria-haspopup="true" aria-expanded="false" class="hidden">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="tb-group" id="tb-view" role="group" aria-label="View">
+      <button class="tb-trigger" type="button" title="View" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>
+      <div class="tb-items">
+        <button id="btn-device" title="This device" aria-haspopup="true" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+        </button>
+        <button id="btn-fullscreen" title="Fullscreen (Ctrl+Shift+F)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        </button>
+        <button id="btn-more" title="More" aria-haspopup="true" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="tb-group" id="tb-hide">
+      <div class="tb-items">
+        <button id="btn-hide-toolbar" title="Hide toolbar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+        </button>
+      </div>
+    </div>
+  </nav>
+  <button id="toolbar-show" class="glass hidden" type="button" title="Show toolbar" aria-label="Show toolbar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+
+  <div id="machines-panel" class="panel glass hidden" role="menu" aria-label="Machines"></div>
+  <div id="displays-panel" class="panel glass hidden" role="menu" aria-label="Displays"></div>
+  <div id="shortcuts-panel" class="panel glass hidden" role="menu" aria-label="Mac shortcuts"></div>
+  <div id="more-panel" class="panel glass hidden" role="menu" aria-label="Computer"></div>
+  <div id="ports-panel" class="panel glass hidden" role="menu" aria-label="Forwarded ports"></div>
+  <div id="device-panel" class="panel glass hidden" role="menu" aria-label="This device"></div>
+  <section id="terminal" class="glass hidden" aria-label="Terminal">
+    <div id="terminal-grip" role="separator" aria-orientation="horizontal" aria-label="Resize terminal" title="Drag to resize"></div>
+    <header><span>Terminal</span><button id="terminal-full" type="button" aria-pressed="false">Full screen</button><button id="terminal-end" type="button">End shell</button><button id="terminal-close" type="button">Hide</button></header>
+    <div id="terminal-screen"></div>
+  </section>
+  <nav id="thumbs" class="glass hidden" aria-label="Display previews">
+    <div id="thumbs-list"></div>
+    <button id="thumbs-hide" type="button" title="Hide previews" aria-label="Hide previews"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+  </nav>
+  <button id="thumbs-show" class="glass hidden" type="button" title="Show display previews" aria-label="Show display previews"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="6" height="10" rx="1"/><rect x="9" y="7" width="6" height="10" rx="1"/><rect x="16" y="7" width="6" height="10" rx="1"/></svg></button>
+  <div id="zoom-pill" class="glass hidden"><span id="zoom-level">1×</span><button id="zoom-reset" type="button">Reset</button></div>
+  <div id="toasts" aria-live="polite"></div>
+  <input id="file-input" type="file" multiple class="hidden">
+
+  <div id="auth" class="hidden">
+    <form class="glass" novalidate>
+      <svg class="mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      <h1>配对这台 Mac</h1>
+      <p>在 Mac 菜单栏打开澄镜，创建配对码。可以粘贴配对链接或配对码。</p>
+      <p id="auth-error" class="error hidden" role="alert">That token didn't work. Check it and try again.</p>
+      <input name="token" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="配对链接或配对码" aria-label="配对链接或配对码" required>
+      <button type="submit">Connect</button>
+      <a id="sso" class="sso hidden" href="sso/start">Sign in with your organization</a>
+      <div id="ldap" class="ldap hidden">
+        <p>Or sign in with your directory account.</p>
+        <input name="ldap-user" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Username" aria-label="Directory username">
+        <input name="ldap-password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Directory password">
+        <p id="ldap-error" class="error hidden" role="alert"></p>
+        <button type="button" id="ldap-submit">Sign in</button>
+      </div>
+    </form>
+  </div>
+
+  <template id="pair-welcome">
+    <main class="verra-pair">
+      <form>
+        <img src="icon-192.png" alt="" width="54" height="54">
+        <h1>澄镜</h1>
+        <p>在 Mac 菜单栏打开澄镜，创建配对码。用 iPad 扫码，或在下方粘贴完整链接。</p>
+        <label for="pairLink">配对链接</label>
+        <input id="pairLink" name="pairLink" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+        <button type="submit">打开配对</button>
+        <div role="alert"></div>
+      </form>
+    </main>
+  </template>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

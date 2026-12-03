@@ -1,0 +1,1147 @@
+#!/usr/bin/env node
+/**
+ * 澄镜 Verra 本机图形化安装助手服务（零第三方依赖 Node.js ES Module）
+ * - 默认运行在 127.0.0.1（随机或指定端口），所有写操作强制校验会话 CSRF Token
+ * - 支持 --sandbox <dir> 全封闭隔离模式，绝不触碰宿主机 /Applications/Verra.app、
+ *   ~/Library/Application Support/Verra、LaunchAgents 或真实 Cloudflare 账号
+ */
+
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import crypto from "node:crypto";
+import { spawn, execFile } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { renderQrSvg } from "./qr.mjs";
+
+const execFileAsync = promisify(execFile);
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const PUBLIC_DIR = path.join(__dirname, "public");
+const DEFAULT_ROOT = path.resolve(__dirname, "..");
+
+const WORKER_NAME_RE = /^[a-z][a-z0-9-]{0,62}$/;
+const SETTINGS_TARGETS = {
+  screen: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
+  accessibility: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
+  cloudflare_signup: "https://dash.cloudflare.com/sign-up/workers-and-pages",
+  cloudflare_workers: "https://dash.cloudflare.com/?to=/:account/workers-and-pages",
+  sideloadly: "https://sideloadly.io",
+  altstore: "https://altstore.io",
+  sidestore: "https://sidestore.io",
+  xcode_appstore: "macappstore://apps.apple.com/app/id497799835",
+  open_xcode: "app:Xcode",
+};
+
+function parseArgs(argv) {
+  const opts = {
+    port: 0,
+    sandboxDir: "",
+    rootDir: DEFAULT_ROOT,
+    noOpen: false,
+    exitOnStdinEof: false,
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--port" && argv[i + 1]) {
+      opts.port = Number(argv[++i]) || 0;
+    } else if (a === "--sandbox" && argv[i + 1]) {
+      opts.sandboxDir = path.resolve(argv[++i]);
+    } else if (a === "--root" && argv[i + 1]) {
+      opts.rootDir = path.resolve(argv[++i]);
+    } else if (a === "--no-open") {
+      opts.noOpen = true;
+    } else if (a === "--exit-on-stdin-eof") {
+      opts.exitOnStdinEof = true;
+    }
+  }
+  return opts;
+}
+
+function readJsonSafe(filePath, fallback = null) {
+  try {
+    return JSON.parse(fs.readFileSync(filePath, "utf8"));
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJsonAtomic(filePath, obj) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const tmp = `${filePath}.tmp.${process.pid}`;
+  fs.writeFileSync(tmp, JSON.stringify(obj, null, 2) + "\n", "utf8");
+  fs.renameSync(tmp, filePath);
+}
+
+function findFirstMatch(dir, prefix, suffix) {
+  try {
+    const entries = fs.readdirSync(dir).sort().reverse();
+    for (const name of entries) {
+      if (name.startsWith(prefix) && name.endsWith(suffix)) {
+        return path.join(dir, name);
+      }
+    }
+  } catch {}
+  return null;
+}
+
+function normalizeRelayUrl(input, allowLoopback = false) {
+  const raw = String(input || "").trim().replace(/\/+$/, "");
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw new Error("中继地址格式无效，请输入完整的 https:// 网址");
+  }
+  const isLoopback = parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost";
+  if (parsed.protocol !== "https:" && !(allowLoopback && parsed.protocol === "http:" && isLoopback)) {
+    throw new Error("中继地址必须使用 https:// 协议");
+  }
+  // Strip trailing /app if user pasted the app page URL instead of origin
+  let cleanPath = parsed.pathname.replace(/\/+$/, "");
+  if (cleanPath.endsWith("/app")) {
+    cleanPath = cleanPath.slice(0, -4);
+  }
+  return `${parsed.origin}${cleanPath}`;
+}
+
+async function probeRelayHealth(relayUrl) {
+  const target = `${relayUrl.replace(/\/+$/, "")}/app/`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(target, {
+      method: "GET",
+      redirect: "follow",
+      signal: controller.signal,
+      headers: { "User-Agent": "VerraSetupAssistant/1.0" },
+    });
+    const text = await res.text();
+    const looksLikeVerra = res.ok && (text.includes("澄镜") || text.includes("Verra") || text.includes("manifest.webmanifest"));
+    return {
+      ok: looksLikeVerra,
+      status: res.status,
+      url: target,
+      detail: looksLikeVerra ? "HTTP 200，网页与清单响应正常" : `HTTP ${res.status}（内容不匹配澄镜前端）`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 0,
+      url: target,
+      detail: err?.name === "AbortError" ? "连接超时（若使用 workers.dev，国内请先开启代理/VPN）" : String(err?.message || err),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function runCommand(cmd, args, { cwd, env, onLine, timeoutMs = 180000 } = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, {
+      cwd,
+      env: { ...process.env, ...env },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    let finished = false;
+    const timer = setTimeout(() => {
+      if (!finished) {
+        child.kill("SIGTERM");
+        reject(new Error(`命令超时 (${Math.round(timeoutMs / 1000)}s): ${cmd}`));
+      }
+    }, timeoutMs);
+
+    const feed = (chunk, isErr) => {
+      const text = chunk.toString("utf8");
+      if (isErr) stderr += text;
+      else stdout += text;
+      if (onLine) {
+        for (const line of text.split(/\r?\n/)) {
+          if (line.trim()) onLine(line);
+        }
+      }
+    };
+    child.stdout.on("data", (d) => feed(d, false));
+    child.stderr.on("data", (d) => feed(d, true));
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      finished = true;
+      reject(err);
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      finished = true;
+      resolve({ code: code ?? 1, stdout, stderr });
+    });
+  });
+}
+
+export function createAssistantContext({ rootDir = DEFAULT_ROOT, sandboxDir = "" } = {}) {
+  const isSandbox = Boolean(sandboxDir);
+  const distDir = path.join(rootDir, "dist");
+  const relayDir = path.join(rootDir, "relay");
+  const webDir = path.join(rootDir, "web");
+  const iosDir = path.join(rootDir, "ios");
+
+  const paths = isSandbox
+    ? {
+        applicationsDir: path.join(sandboxDir, "Applications"),
+        appSupportDir: path.join(sandboxDir, "AppSupport", "Verra"),
+        launchAgentsDir: path.join(sandboxDir, "LaunchAgents"),
+        tempCacheDir: path.join(sandboxDir, "Caches", "VerraSetup"),
+        downloadsDir: path.join(sandboxDir, "Downloads"),
+        sandboxStateFile: path.join(sandboxDir, "sandbox-state.json"),
+      }
+    : {
+        applicationsDir: "/Applications",
+        appSupportDir: path.join(os.homedir(), "Library", "Application Support", "Verra"),
+        launchAgentsDir: path.join(os.homedir(), "Library", "LaunchAgents"),
+        tempCacheDir: path.join(os.homedir(), "Library", "Caches", "VerraSetup"),
+        downloadsDir: path.join(os.homedir(), "Downloads"),
+        sandboxStateFile: "",
+      };
+
+  if (isSandbox) {
+    for (const d of [
+      paths.applicationsDir,
+      paths.appSupportDir,
+      paths.launchAgentsDir,
+      paths.tempCacheDir,
+      paths.downloadsDir,
+    ]) {
+      fs.mkdirSync(d, { recursive: true });
+    }
+  }
+
+  let serverPort = 0;
+  let activePairing = null;
+  let lastOpenedTarget = null;
+  let taskState = {
+    running: false,
+    kind: null,
+    status: "idle",
+    message: "",
+    oauthUrl: null,
+    logs: [],
+    updatedAt: null,
+  };
+
+  function appendLog(line) {
+    const clean = String(line).replace(/\u001b\[[0-9;]*m/g, "").trim();
+    if (!clean) return;
+    const stamp = new Date().toTimeString().slice(0, 8);
+    taskState.logs.push(`[${stamp}] ${clean}`);
+    if (taskState.logs.length > 120) {
+      taskState.logs = taskState.logs.slice(-120);
+    }
+    const oauthMatch = clean.match(/https:\/\/dash\.cloudflare\.com\/oauth2\/[^\s]+/);
+    if (oauthMatch) {
+      taskState.oauthUrl = oauthMatch[0];
+    }
+    taskState.updatedAt = new Date().toISOString();
+  }
+
+  function defaultSandboxState() {
+    return {
+      macInstalled: false,
+      hostRunning: false,
+      autostart: false,
+      relayUrl: "",
+      relayHealthy: false,
+      workerName: "verra",
+      permissions: {
+        screen_recording: false,
+        accessibility: false,
+        capturing: false,
+        remote: "off",
+      },
+      pairedDevices: [],
+      autorenewConfigured: false,
+      hostPublicKey: "B" + "A".repeat(86),
+    };
+  }
+
+  function getSandboxState() {
+    const loaded = readJsonSafe(paths.sandboxStateFile);
+    if (loaded) return loaded;
+    const fresh = defaultSandboxState();
+    writeJsonAtomic(paths.sandboxStateFile, fresh);
+    return fresh;
+  }
+
+  function saveSandboxState(next) {
+    writeJsonAtomic(paths.sandboxStateFile, next);
+    return next;
+  }
+
+  function getVerraHostBin() {
+    return path.join(paths.applicationsDir, "Verra.app", "Contents", "MacOS", "verra-host");
+  }
+
+  async function isHostProcessRunning() {
+    if (isSandbox) {
+      return Boolean(getSandboxState().hostRunning);
+    }
+    const res = await runCommand("/usr/bin/pgrep", ["-x", "verra-host"], { timeoutMs: 3000 }).catch(() => ({ code: 1 }));
+    return res.code === 0;
+  }
+
+  function humanizeHostError(raw) {
+    const text = String(raw || "").trim();
+    const low = text.toLowerCase();
+    if (!text) return "电脑端「澄镜」没有响应，请重试";
+    if (low.includes("isn't running") || low.includes("not running") || low.includes("glass setup") || low.includes("no such file or directory")) {
+      return "电脑端「澄镜」尚未启动，请先打开「澄镜」并上线后再试";
+    }
+    if (low.includes("screen recording")) {
+      return "电脑端尚未开启「录屏与系统录音」权限";
+    }
+    if (low.includes("accessibility")) {
+      return "电脑端尚未开启「辅助功能」权限";
+    }
+    if (low.includes("remote") || low.includes("relay") || low.includes("not configured")) {
+      return "尚未配置或开启专属通道，请先完成上一步并上线";
+    }
+    return text
+      .replace(/Glass\s+isn't\s+running[^.]*\.?/gi, "电脑端「澄镜」尚未启动。")
+      .replace(/glass\s+setup/gi, "澄镜安装助手")
+      .replace(/\bGlass\b/g, "澄镜")
+      .replace(/\bglass\b/g, "澄镜");
+  }
+
+  async function detectXcodeInstalled() {
+    if (isSandbox) return true;
+    try {
+      const { stdout } = await execFileAsync("xcode-select", ["-p"], { timeout: 3000 });
+      return stdout.includes("Xcode.app");
+    } catch {
+      return false;
+    }
+  }
+
+  async function getState() {
+    const dmgPath = findFirstMatch(distDir, "Verra-", ".dmg");
+    const ipaPath = findFirstMatch(distDir, "VerraPad-", "-unsigned.ipa");
+    const altStorePath = path.join(distDir, "altstore-source.json");
+    const altStoreJson = readJsonSafe(altStorePath);
+
+    if (isSandbox) {
+      const sb = getSandboxState();
+      return {
+        mode: "sandbox",
+        sandboxDir,
+        system: {
+          platform: process.platform,
+          arch: process.arch,
+          nodeVersion: process.version,
+          xcodeInstalled: true,
+        },
+        assets: {
+          dmgPath: dmgPath ? path.basename(dmgPath) : null,
+          ipaPath: ipaPath ? path.basename(ipaPath) : null,
+          ipaSizeBytes: ipaPath ? fs.statSync(ipaPath).size : 0,
+          altStoreAvailable: Boolean(altStoreJson),
+          altStoreSource: altStoreJson,
+          relayBundled: fs.existsSync(path.join(relayDir, "src", "worker.js")),
+        },
+        mac: {
+          installed: sb.macInstalled,
+          running: sb.hostRunning,
+          autostart: sb.autostart,
+          permissions: sb.permissions,
+        },
+        relay: {
+          url: sb.relayUrl,
+          healthy: sb.relayHealthy,
+          workerName: sb.workerName,
+        },
+        pairing: {
+          active: activePairing,
+          devices: sb.pairedDevices,
+        },
+        ipad: {
+          autorenewConfigured: sb.autorenewConfigured,
+          exportedIpaPath: fs.existsSync(path.join(paths.downloadsDir, path.basename(ipaPath || "VerraPad-0.16.0-unsigned.ipa")))
+            ? path.join(paths.downloadsDir, path.basename(ipaPath || "VerraPad-0.16.0-unsigned.ipa"))
+            : null,
+        },
+        task: taskState,
+        lastOpenedTarget,
+      };
+    }
+
+    // Real mode read-only inspection
+    const verraAppPath = path.join(paths.applicationsDir, "Verra.app");
+    const verraInstalled = fs.existsSync(verraAppPath);
+    const hostAlive = verraInstalled ? await isHostProcessRunning() : false;
+    const settings = readJsonSafe(path.join(paths.appSupportDir, "settings.json"), {});
+    const status = readJsonSafe(path.join(paths.appSupportDir, "status.json"), {});
+    const relayUrl = settings?.relay || status?.relay || "";
+    const xcodeInstalled = await detectXcodeInstalled();
+
+    let pairedDevices = [];
+    if (verraInstalled && fs.existsSync(getVerraHostBin())) {
+      try {
+        const { stdout } = await execFileAsync(getVerraHostBin(), ["link", "--list", "--json"], { timeout: 5000 });
+        const parsed = JSON.parse(stdout);
+        pairedDevices = Array.isArray(parsed) ? parsed : (parsed.passes || []);
+      } catch {}
+    }
+
+    const autorenewPlist = path.join(paths.launchAgentsDir, "com.verra.ipad.autorenew.plist");
+
+    return {
+      mode: "real",
+      sandboxDir: null,
+      system: {
+        platform: process.platform,
+        arch: process.arch,
+        nodeVersion: process.version,
+        xcodeInstalled,
+      },
+      assets: {
+        dmgPath: dmgPath ? path.basename(dmgPath) : null,
+        ipaPath: ipaPath ? path.basename(ipaPath) : null,
+        ipaSizeBytes: ipaPath ? fs.statSync(ipaPath).size : 0,
+        altStoreAvailable: Boolean(altStoreJson),
+        altStoreSource: altStoreJson,
+        relayBundled: fs.existsSync(path.join(relayDir, "src", "worker.js")),
+      },
+      mac: {
+        installed: verraInstalled,
+        running: hostAlive && Boolean(status?.capturing || status?.remote === "ready"),
+        autostart: Boolean(settings?.autostart),
+        permissions: {
+          screen_recording: Boolean(status?.screen_recording),
+          accessibility: Boolean(status?.accessibility),
+          capturing: hostAlive && Boolean(status?.capturing),
+          remote: hostAlive ? (status?.remote || "off") : "off",
+        },
+      },
+      relay: {
+        url: relayUrl,
+        healthy: status?.remote === "ready",
+        workerName: "verra",
+      },
+      pairing: {
+        active: activePairing,
+        devices: pairedDevices,
+      },
+      ipad: {
+        autorenewConfigured: fs.existsSync(autorenewPlist),
+        exportedIpaPath: null,
+      },
+      task: taskState,
+      lastOpenedTarget,
+    };
+  }
+
+  async function installMacApp() {
+    if (isSandbox) {
+      const sb = getSandboxState();
+      const fakeApp = path.join(paths.applicationsDir, "Verra.app", "Contents", "MacOS");
+      fs.mkdirSync(fakeApp, { recursive: true });
+      fs.writeFileSync(path.join(fakeApp, "verra-host"), "#!/bin/sh\necho sandbox\n", { mode: 0o755 });
+      sb.macInstalled = true;
+      saveSandboxState(sb);
+      appendLog("封闭沙盒：已模拟安装 Verra.app 并解除隔离属性");
+      return { ok: true, installedPath: path.join(paths.applicationsDir, "Verra.app") };
+    }
+
+    const dmgPath = findFirstMatch(distDir, "Verra-", ".dmg");
+    if (!dmgPath) {
+      throw new Error("未找到 Verra-*.dmg 安装包，请先确认发布包完整");
+    }
+    const mountDir = fs.mkdtempSync(path.join(os.tmpdir(), "verra-dmg-"));
+    try {
+      appendLog(`正在挂载镜像 ${path.basename(dmgPath)}...`);
+      const attach = await runCommand("hdiutil", ["attach", "-nobrowse", "-readonly", "-mountpoint", mountDir, dmgPath], {
+        onLine: appendLog,
+      });
+      if (attach.code !== 0) throw new Error("挂载 DMG 失败");
+
+      const srcApp = path.join(mountDir, "Verra.app");
+      const dstApp = path.join(paths.applicationsDir, "Verra.app");
+      if (!fs.existsSync(srcApp)) throw new Error("DMG 内未找到 Verra.app");
+
+      appendLog("正在安装 Verra.app 到 /Applications...");
+      fs.rmSync(dstApp, { recursive: true, force: true });
+      const copy = await runCommand("ditto", [srcApp, dstApp], { onLine: appendLog });
+      if (copy.code !== 0) throw new Error("复制 Verra.app 失败");
+
+      appendLog("正在解除 macOS 隔离属性 (xattr -cr)...");
+      await runCommand("xattr", ["-cr", dstApp], { onLine: appendLog });
+      return { ok: true, installedPath: dstApp };
+    } finally {
+      await runCommand("hdiutil", ["detach", mountDir, "-quiet"]).catch(() => {});
+      fs.rmSync(mountDir, { recursive: true, force: true });
+    }
+  }
+
+  async function deployCloudflare({ workerName = "verra" } = {}) {
+    const cleanName = String(workerName || "verra").trim().toLowerCase();
+    if (!WORKER_NAME_RE.test(cleanName)) {
+      throw new Error("Worker 名称只能以小写字母开头，包含小写字母、数字和连字符");
+    }
+
+    taskState = {
+      running: true,
+      kind: "cloudflare_deploy",
+      status: "running",
+      message: "正在部署你的专属 Cloudflare 中继…",
+      oauthUrl: null,
+      logs: [],
+      updatedAt: new Date().toISOString(),
+    };
+
+    try {
+      if (isSandbox) {
+        const sb = getSandboxState();
+        appendLog(`封闭沙盒：检查 Worker 名称 "${cleanName}" 合法`);
+        appendLog("封闭沙盒：模拟 Cloudflare OAuth 授权通过");
+        const mockUrl = `http://127.0.0.1:${serverPort}/mock-relay`;
+        appendLog(`封闭沙盒：已部署极简中继至 ${mockUrl}`);
+        const probe = await probeRelayHealth(mockUrl);
+        if (!probe.ok) {
+          throw new Error(`回环健康检查失败：${probe.detail}`);
+        }
+        appendLog(`连通性实测通过：${probe.detail}`);
+        sb.workerName = cleanName;
+        sb.relayUrl = mockUrl;
+        sb.relayHealthy = true;
+        saveSandboxState(sb);
+        writeJsonAtomic(path.join(paths.appSupportDir, "settings.json"), { relay: mockUrl });
+        taskState.running = false;
+        taskState.status = "success";
+        taskState.message = `专属中继部署成功：${mockUrl}`;
+        return { ok: true, relayUrl: mockUrl, probe };
+      }
+
+      // Real mode: prepare static assets in relay/dist/app, ensure wrangler, login if needed, deploy.
+      const distApp = path.join(relayDir, "dist", "app");
+      if (fs.existsSync(webDir)) {
+        fs.rmSync(distApp, { recursive: true, force: true });
+        fs.mkdirSync(path.dirname(distApp), { recursive: true });
+        fs.cpSync(webDir, distApp, { recursive: true });
+        const notices = path.join(rootDir, "THIRD_PARTY_NOTICES.md");
+        if (fs.existsSync(notices)) {
+          fs.copyFileSync(notices, path.join(distApp, "THIRD_PARTY_NOTICES.md"));
+        }
+      }
+
+      const wranglerBin = path.join(relayDir, "node_modules", ".bin", "wrangler");
+      if (!fs.existsSync(wranglerBin)) {
+        appendLog("首次部署：正在安装轻量 wrangler 部署器…");
+        const npmRes = await runCommand("npm", ["ci", "--no-audit", "--no-fund"], {
+          cwd: relayDir,
+          onLine: appendLog,
+          timeoutMs: 240000,
+        });
+        if (npmRes.code !== 0) {
+          throw new Error("安装 wrangler 失败，请检查网络连接");
+        }
+      }
+
+      appendLog("正在检查 Cloudflare 登录状态…");
+      const who = await runCommand(wranglerBin, ["whoami"], { cwd: relayDir, timeoutMs: 30000 });
+      if (who.code !== 0 || /not authenticated/i.test(who.stdout + who.stderr)) {
+        appendLog("正在拉起浏览器进行 Cloudflare 官方 OAuth 登录，请在浏览器点蓝色 Allow…");
+        const login = await runCommand(wranglerBin, ["login"], {
+          cwd: relayDir,
+          onLine: appendLog,
+          timeoutMs: 300000,
+        });
+        if (login.code !== 0) {
+          throw new Error("Cloudflare 登录未完成，请重试");
+        }
+      } else {
+        appendLog("检测到 Cloudflare 已登录，直接开始部署…");
+      }
+
+      appendLog(`正在向你的 Cloudflare 账号部署 Worker (${cleanName})…`);
+      const dep = await runCommand(wranglerBin, ["deploy", "--name", cleanName], {
+        cwd: relayDir,
+        onLine: appendLog,
+        timeoutMs: 180000,
+      });
+      const combined = dep.stdout + "\n" + dep.stderr;
+      if (dep.code !== 0) {
+        if (/subdomain/i.test(combined)) {
+          throw new Error("请先在 Cloudflare 控制台 → Workers & Pages 认领一次免费 workers.dev 子域名，再点一次部署");
+        }
+        throw new Error("wrangler deploy 失败，请展开下方日志查看详情");
+      }
+
+      const urlMatch = combined.match(/https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev/i);
+      if (!urlMatch) {
+        throw new Error("部署已完成但未自动解析出 workers.dev 地址，请展开日志复制后填入下方自定义域名框");
+      }
+      const deployedUrl = normalizeRelayUrl(urlMatch[0]);
+      appendLog(`部署成功：${deployedUrl}`);
+
+      const probe = await probeRelayHealth(deployedUrl);
+      appendLog(`连通性检查：${probe.detail}`);
+
+      if (fs.existsSync(getVerraHostBin())) {
+        await runCommand(getVerraHostBin(), ["config", "relay", deployedUrl], { onLine: appendLog });
+        appendLog("已自动写入 Mac 端 Verra 中继配置");
+      }
+
+      taskState.running = false;
+      taskState.status = "success";
+      taskState.message = `已部署并配置中继：${deployedUrl}`;
+      return { ok: true, relayUrl: deployedUrl, probe };
+    } catch (err) {
+      taskState.running = false;
+      taskState.status = "error";
+      taskState.message = String(err?.message || err);
+      appendLog(`错误：${taskState.message}`);
+      throw err;
+    }
+  }
+
+  async function saveCustomDomain({ url }) {
+    const clean = normalizeRelayUrl(url, isSandbox);
+    const probe = await probeRelayHealth(clean);
+    if (!probe.ok) {
+      throw new Error(`无法访问 ${probe.url}：${probe.detail}`);
+    }
+    if (isSandbox) {
+      const sb = getSandboxState();
+      sb.relayUrl = clean;
+      sb.relayHealthy = true;
+      saveSandboxState(sb);
+      writeJsonAtomic(path.join(paths.appSupportDir, "settings.json"), { relay: clean });
+      return { ok: true, relayUrl: clean, probe };
+    }
+    if (fs.existsSync(getVerraHostBin())) {
+      await runCommand(getVerraHostBin(), ["config", "relay", clean]);
+    }
+    return { ok: true, relayUrl: clean, probe };
+  }
+
+  async function startHost({ autostart = false } = {}) {
+    if (isSandbox) {
+      const sb = getSandboxState();
+      sb.hostRunning = true;
+      sb.autostart = Boolean(autostart);
+      if (sb.permissions.screen_recording && sb.permissions.accessibility) {
+        sb.permissions.capturing = true;
+        sb.permissions.remote = sb.relayUrl ? "ready" : "off";
+      }
+      saveSandboxState(sb);
+      return { ok: true, permissions: sb.permissions };
+    }
+
+    const appPath = path.join(paths.applicationsDir, "Verra.app");
+    if (!fs.existsSync(appPath)) {
+      throw new Error("尚未安装 /Applications/Verra.app");
+    }
+    await runCommand("open", [appPath]);
+    // Wait up to 4s for verra-host process & status file to initialize
+    for (let i = 0; i < 16; i += 1) {
+      if (await isHostProcessRunning()) break;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    await new Promise((r) => setTimeout(r, 400));
+    if (fs.existsSync(getVerraHostBin())) {
+      await runCommand(getVerraHostBin(), ["remote", "on"]).catch(() => {});
+      if (autostart) {
+        await runCommand(getVerraHostBin(), ["config", "autostart", "on"]).catch(() => {});
+      }
+    }
+    return { ok: true };
+  }
+
+  async function createPairingLink() {
+    if (isSandbox) {
+      const sb = getSandboxState();
+      if (!sb.relayUrl) {
+        throw new Error("请先完成第 1 步部署中继后再生成配对二维码");
+      }
+      const code = crypto.randomBytes(16).toString("hex");
+      const url = `${sb.relayUrl}/app/?r=${sb.hostPublicKey}#l=${code}`;
+      const qrSvg = renderQrSvg(url);
+      activePairing = {
+        url,
+        qrSvg,
+        createdAt: new Date().toISOString(),
+        expiresIn: "24 小时（一次性兑换）",
+      };
+      return activePairing;
+    }
+
+    const bin = getVerraHostBin();
+    const appPath = path.join(paths.applicationsDir, "Verra.app");
+    if (!fs.existsSync(bin)) {
+      throw new Error("未找到电脑端「澄镜」，请先回到上一步完成安装");
+    }
+
+    // If Verra.app is installed but not currently running, launch it automatically before creating a pairing code.
+    if (!(await isHostProcessRunning()) && fs.existsSync(appPath)) {
+      await runCommand("open", [appPath]).catch(() => {});
+      for (let i = 0; i < 20; i += 1) {
+        await new Promise((r) => setTimeout(r, 250));
+        if (await isHostProcessRunning()) {
+          await new Promise((r) => setTimeout(r, 600));
+          break;
+        }
+      }
+    }
+
+    let res = await runCommand(bin, ["link", "--anywhere", "--owner", "--for", "24h", "--json"], { timeoutMs: 15000 });
+    if (res.code !== 0) {
+      // One more short retry in case status.json just finished writing after launch
+      await new Promise((r) => setTimeout(r, 900));
+      res = await runCommand(bin, ["link", "--anywhere", "--owner", "--for", "24h", "--json"], { timeoutMs: 15000 });
+    }
+    if (res.code !== 0) {
+      throw new Error(`生成配对码失败：${humanizeHostError(res.stderr || res.stdout)}`);
+    }
+    const data = JSON.parse(res.stdout);
+    const url = data.url || data.link;
+    if (!url) throw new Error("主机未返回有效配对链接");
+    activePairing = {
+      url,
+      qrSvg: renderQrSvg(url),
+      createdAt: new Date().toISOString(),
+      expiresIn: "24 小时（一次性兑换，兑换后自动续期）",
+    };
+    return activePairing;
+  }
+
+  async function revokeDevice({ id }) {
+    const cleanId = String(id || "").trim();
+    if (!cleanId) throw new Error("缺少设备 ID");
+    if (isSandbox) {
+      const sb = getSandboxState();
+      sb.pairedDevices = sb.pairedDevices.filter((d) => d.id !== cleanId);
+      saveSandboxState(sb);
+      return { ok: true };
+    }
+    const res = await runCommand(getVerraHostBin(), ["link", "--revoke", cleanId], { timeoutMs: 10000 });
+    if (res.code !== 0) throw new Error(`移除设备失败：${humanizeHostError(res.stderr || res.stdout)}`);
+    return { ok: true };
+  }
+
+  async function revealUnsignedIpa() {
+    const ipaPath = findFirstMatch(distDir, "VerraPad-", "-unsigned.ipa");
+    if (!ipaPath) {
+      throw new Error("当前发行包未包含 VerraPad-unsigned.ipa，请先运行 build-unsigned-ipa.zsh 生成");
+    }
+    const target = path.join(paths.downloadsDir, path.basename(ipaPath));
+    fs.mkdirSync(paths.downloadsDir, { recursive: true });
+    fs.copyFileSync(ipaPath, target);
+    if (!isSandbox) {
+      await runCommand("open", ["-R", target]).catch(() => {});
+    }
+    return { ok: true, exportedPath: target, sizeBytes: fs.statSync(target).size };
+  }
+
+  async function inspectXcode() {
+    if (isSandbox) {
+      const sb = getSandboxState();
+      return {
+        xcodeInstalled: true,
+        accountSignedIn: true,
+        teams: [{ id: "DEMO000001", name: "Personal Team (演示)", is_free: true }],
+        ipads: [
+          {
+            name: "模拟 iPad Air",
+            model: "iPad Air",
+            udid: "00000000-DEMO",
+            coredevice_id: "DEMO-ID",
+            pairing_state: "paired",
+            state: "connected",
+            transport: "wired",
+            reachable: true,
+          },
+        ],
+        reachableIpads: [
+          { name: "模拟 iPad Air", model: "iPad Air", state: "connected", transport: "wired", reachable: true },
+        ],
+        deviceError: "",
+        autorenewConfigured: Boolean(sb.autorenewConfigured),
+        configuredDeviceName: sb.autorenewConfigured ? "模拟 iPad Air" : "",
+        nextExpiry: sb.autorenewConfigured ? "7 天后自动续期" : "",
+      };
+    }
+
+    const script = path.join(iosDir, "scripts", "renew-ipad.py");
+    if (!fs.existsSync(script)) {
+      return {
+        xcodeInstalled: await detectXcodeInstalled(),
+        accountSignedIn: false,
+        teams: [],
+        ipads: [],
+        reachableIpads: [],
+        deviceError: "未找到 ios/scripts/renew-ipad.py",
+        autorenewConfigured: fs.existsSync(path.join(paths.launchAgentsDir, "com.verra.ipad.autorenew.plist")),
+        configuredDeviceName: "",
+        nextExpiry: "",
+      };
+    }
+
+    const res = await runCommand("/usr/bin/python3", [script, "inspect", "--json"], { timeoutMs: 18000 });
+    if (res.code !== 0) {
+      throw new Error((res.stderr || res.stdout).trim() || "检测 Xcode 环境失败");
+    }
+    return JSON.parse(res.stdout.trim());
+  }
+
+  async function runXcodeFullInstall({ teamId = "", device = "" } = {}) {
+    if (taskState.running) {
+      throw new Error("已有后台任务正在运行，请等待当前步骤完成");
+    }
+    resetTask("xcode_install", "正在检查 Xcode、Apple ID 与已连接的 iPad…");
+
+    const job = (async () => {
+      try {
+        if (isSandbox) {
+          const steps = [
+            "[1/5] 已检测到 Xcode 与免费 Apple ID 个人团队",
+            "[2/5] 已发现已连接的「模拟 iPad Air」（有线）",
+            "[3/5] 已导入干净的 VerraPad 工程并分配专属签名包名",
+            "[4/5] 签名编译并静默推送安装到模拟 iPad 成功",
+            "[5/5] 已开启后台每 3.5 天纯 Wi-Fi 自动续期服务",
+          ];
+          for (const line of steps) {
+            appendLog(line);
+            taskState.message = line.replace(/^\[[0-9/]+\]\s*/, "");
+            await new Promise((r) => setTimeout(r, 220));
+          }
+          const sb = getSandboxState();
+          const plist = path.join(paths.launchAgentsDir, "com.verra.ipad.autorenew.plist");
+          fs.writeFileSync(plist, "<!-- sandbox mock LaunchAgent plist -->\n", "utf8");
+          sb.autorenewConfigured = true;
+          saveSandboxState(sb);
+          taskState.running = false;
+          taskState.status = "success";
+          taskState.message = "已完成导入、签装并开启每 3.5 天无线自动续期！";
+          return;
+        }
+
+        const script = path.join(iosDir, "scripts", "renew-ipad.py");
+        if (!fs.existsSync(script)) {
+          throw new Error("发行包中缺少 ios/scripts/renew-ipad.py，请重新下载完整发行包");
+        }
+        const args = [script, "install", "--source", iosDir];
+        if (teamId) args.push("--team-id", String(teamId).trim());
+        if (device) args.push("--device", String(device).trim());
+
+        const res = await runCommand("/usr/bin/python3", args, {
+          timeoutMs: 660000,
+          onLine: (line) => {
+            appendLog(line);
+            const clean = line.replace(/^>>>\s*/, "").trim();
+            if (clean.startsWith("[") || clean.startsWith("正在") || clean.startsWith("全部完成")) {
+              taskState.message = clean;
+            }
+          },
+        });
+        if (res.code !== 0) {
+          const errLines = (res.stderr || res.stdout || "").trim().splitlines
+            ? []
+            : (res.stderr || res.stdout || "").trim().split(/\r?\n/).filter(Boolean);
+          const msg = errLines.reverse().find((l) => l.startsWith("错误：") || l.includes("失败")) || errLines[0] || "Xcode 一键签装失败，请点「查看进度日志」查看详情";
+          throw new Error(msg.replace(/^错误：/, ""));
+        }
+        taskState.running = false;
+        taskState.status = "success";
+        taskState.message = "已完成签装到 iPad 并开启每 3.5 天纯 Wi-Fi 自动续期！";
+      } catch (err) {
+        taskState.running = false;
+        taskState.status = "error";
+        taskState.message = err.message || "Xcode 一键签装失败";
+        appendLog(`ERROR: ${taskState.message}`);
+      }
+    })();
+
+    if (isSandbox) {
+      await job;
+    }
+    return { ok: true, started: true, task: taskState };
+  }
+
+  async function openXcodeProject() {
+    if (isSandbox) {
+      return { ok: true, projectPath: path.join(sandboxDir, "VerraPad.xcodeproj") };
+    }
+    const script = path.join(iosDir, "scripts", "renew-ipad.py");
+    if (!fs.existsSync(script)) {
+      throw new Error("未找到 VerraPad 工程源码");
+    }
+    const res = await runCommand("/usr/bin/python3", [script, "prepare-project", "--source", iosDir], { timeoutMs: 20000 });
+    if (res.code !== 0) {
+      throw new Error((res.stderr || res.stdout).trim() || "准备 Xcode 工程失败");
+    }
+    const parsed = JSON.parse(res.stdout.trim());
+    await runCommand("open", [parsed.projectPath]).catch(() => {});
+    return { ok: true, ...parsed };
+  }
+
+  async function setupXcodeAutoRenew() {
+    if (isSandbox) {
+      const sb = getSandboxState();
+      const plist = path.join(paths.launchAgentsDir, "com.verra.ipad.autorenew.plist");
+      fs.writeFileSync(plist, "<!-- sandbox mock LaunchAgent plist -->\n", "utf8");
+      sb.autorenewConfigured = true;
+      saveSandboxState(sb);
+      return { ok: true, plist };
+    }
+    const script = path.join(iosDir, "scripts", "verra-ipad-renew.zsh");
+    if (!fs.existsSync(script)) {
+      throw new Error("未找到自动续签脚本 verra-ipad-renew.zsh");
+    }
+    const res = await runCommand(script, ["setup"], { timeoutMs: 60000, onLine: appendLog });
+    if (res.code !== 0) {
+      throw new Error((res.stderr || res.stdout).trim() || "安装自动续签失败，请先用数据线连接 iPad 并在 Xcode 配对一次");
+    }
+    return { ok: true, output: res.stdout.trim() };
+  }
+
+  async function openTarget({ target }) {
+    const uri = SETTINGS_TARGETS[target];
+    if (!uri) throw new Error(`不支持的跳转目标: ${target}`);
+    lastOpenedTarget = { target, uri, at: new Date().toISOString() };
+    if (!isSandbox) {
+      if (uri.startsWith("app:")) {
+        await runCommand("open", ["-a", uri.slice(4)]).catch(() => {});
+      } else {
+        await runCommand("open", [uri]).catch(() => {});
+      }
+    }
+    return { ok: true, uri };
+  }
+
+  async function cleanupTempCache() {
+    if (fs.existsSync(paths.tempCacheDir)) {
+      fs.rmSync(paths.tempCacheDir, { recursive: true, force: true });
+    }
+    return { ok: true, cleaned: paths.tempCacheDir };
+  }
+
+  async function sandboxSimulate({ action }) {
+    if (!isSandbox) throw new Error("仅在 --sandbox 封闭测试模式下可用");
+    const sb = getSandboxState();
+    if (action === "grant_screen") {
+      sb.permissions.screen_recording = true;
+    } else if (action === "grant_accessibility") {
+      sb.permissions.accessibility = true;
+    } else if (action === "grant_all") {
+      sb.permissions.screen_recording = true;
+      sb.permissions.accessibility = true;
+      sb.hostRunning = true;
+      sb.permissions.capturing = true;
+      sb.permissions.remote = sb.relayUrl ? "ready" : "off";
+    } else if (action === "simulate_ipad_connect") {
+      const id = "sim" + crypto.randomBytes(3).toString("hex");
+      sb.pairedDevices.push({
+        id,
+        label: "模拟 iPad Air (沙盒验证)",
+        owner: true,
+        createdAt: new Date().toISOString(),
+      });
+    } else if (action === "reset") {
+      activePairing = null;
+      lastOpenedTarget = null;
+      taskState = { running: false, kind: null, status: "idle", message: "", oauthUrl: null, logs: [], updatedAt: null };
+      saveSandboxState(defaultSandboxState());
+      return { ok: true };
+    } else {
+      throw new Error(`未知模拟动作: ${action}`);
+    }
+    if (sb.permissions.screen_recording && sb.permissions.accessibility && sb.hostRunning) {
+      sb.permissions.capturing = true;
+      sb.permissions.remote = sb.relayUrl ? "ready" : "off";
+    }
+    saveSandboxState(sb);
+    return { ok: true, state: sb };
+  }
+
+  return {
+    isSandbox,
+    setPort(p) { serverPort = p; },
+    getState,
+    installMacApp,
+    deployCloudflare,
+    saveCustomDomain,
+    startHost,
+    createPairingLink,
+    revokeDevice,
+    revealUnsignedIpa,
+    inspectXcode,
+    runXcodeFullInstall,
+    openXcodeProject,
+    setupXcodeAutoRenew,
+    openTarget,
+    cleanupTempCache,
+    sandboxSimulate,
+  };
+}
+
+function readBodyJson(req) {
+  return new Promise((resolve, reject) => {
+    let raw = "";
+    req.on("data", (chunk) => {
+      raw += chunk;
+      if (raw.length > 1024 * 64) {
+        reject(new Error("请求体过大"));
+      }
+    });
+    req.on("end", () => {
+      if (!raw.trim()) return resolve({});
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        reject(new Error("JSON 格式错误"));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+function sendJson(res, status, data) {
+  const body = JSON.stringify(data);
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+  });
+  res.end(body);
+}
+
+const MIME_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".json": "application/json; charset=utf-8",
+};
+
+export function startAssistantServer(opts = {}) {
+  const token = crypto.randomBytes(16).toString("hex");
+  const ctx = createAssistantContext(opts);
+
+  const server = http.createServer(async (req, res) => {
+    const parsed = new URL(req.url || "/", "http://127.0.0.1");
+    const pathname = parsed.pathname;
+
+    // Built-in loopback mock relay endpoint (only in --sandbox mode)
+    if (ctx.isSandbox && (pathname === "/mock-relay/app" || pathname === "/mock-relay/app/")) {
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+      res.end("<!doctype html><html><head><title>澄镜 Verra (沙盒模拟中继)</title><link rel=\"manifest\" href=\"manifest.webmanifest\"></head><body>Mock Verra Relay OK</body></html>");
+      return;
+    }
+
+    // Serve static frontend files
+    if (req.method === "GET" && !pathname.startsWith("/api/")) {
+      const rel = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
+      const filePath = path.resolve(PUBLIC_DIR, rel);
+      if (!filePath.startsWith(PUBLIC_DIR) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+        res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+        res.end("Not Found");
+        return;
+      }
+      const ext = path.extname(filePath);
+      if (rel === "index.html") {
+        const html = fs.readFileSync(filePath, "utf8").replace("__VERRA_CSRF_TOKEN__", token);
+        res.writeHead(200, { "Content-Type": MIME_TYPES[".html"], "Cache-Control": "no-store" });
+        res.end(html);
+        return;
+      }
+      res.writeHead(200, { "Content-Type": MIME_TYPES[ext] || "application/octet-stream", "Cache-Control": "no-store" });
+      fs.createReadStream(filePath).pipe(res);
+      return;
+    }
+
+    // API routes
+    try {
+      if (req.method === "GET" && pathname === "/api/state") {
+        return sendJson(res, 200, await ctx.getState());
+      }
+      if (req.method === "GET" && pathname === "/api/ipad/xcode-status") {
+        return sendJson(res, 200, await ctx.inspectXcode());
+      }
+
+      if (req.method === "POST") {
+        if (req.headers["x-verra-token"] !== token) {
+          return sendJson(res, 403, { error: "无效的本地会话令牌，请刷新页面重试" });
+        }
+        const body = await readBodyJson(req);
+
+        switch (pathname) {
+          case "/api/install-mac":
+            return sendJson(res, 200, await ctx.installMacApp());
+          case "/api/cloudflare/deploy":
+            return sendJson(res, 200, await ctx.deployCloudflare(body));
+          case "/api/cloudflare/custom-domain":
+            return sendJson(res, 200, await ctx.saveCustomDomain(body));
+          case "/api/host/start":
+            return sendJson(res, 200, await ctx.startHost(body));
+          case "/api/pairing/create":
+            return sendJson(res, 200, await ctx.createPairingLink());
+          case "/api/pairing/revoke":
+            return sendJson(res, 200, await ctx.revokeDevice(body));
+          case "/api/ipad/reveal-ipa":
+            return sendJson(res, 200, await ctx.revealUnsignedIpa());
+          case "/api/ipad/xcode-install":
+            return sendJson(res, 200, await ctx.runXcodeFullInstall(body));
+          case "/api/ipad/xcode-open":
+            return sendJson(res, 200, await ctx.openXcodeProject());
+          case "/api/ipad/setup-autorenew":
+            return sendJson(res, 200, await ctx.setupXcodeAutoRenew());
+          case "/api/open-settings":
+            return sendJson(res, 200, await ctx.openTarget(body));
+          case "/api/cleanup-cache":
+            return sendJson(res, 200, await ctx.cleanupTempCache());
+          case "/api/sandbox/simulate":
+            return sendJson(res, 200, await ctx.sandboxSimulate(body));
+          default:
+            return sendJson(res, 404, { error: "未知接口" });
+        }
+      }
+
+      sendJson(res, 405, { error: "Method Not Allowed" });
+    } catch (err) {
+      sendJson(res, 400, { error: String(err?.message || err) });
+    }
+  });
+
+  return new Promise((resolve, reject) => {
+    server.on("error", reject);
+    server.listen(opts.port || 0, "127.0.0.1", () => {
+      const addr = server.address();
+      ctx.setPort(addr.port);
+      const url = `http://127.0.0.1:${addr.port}`;
+      resolve({ server, port: addr.port, url, token, ctx });
+    });
+  });
+}
+
+// CLI entrypoint
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  const opts = parseArgs(process.argv.slice(2));
+  startAssistantServer(opts)
+    .then(({ url, ctx }) => {
+      const modeLabel = ctx.isSandbox ? `封闭沙盒 (${opts.sandboxDir})` : "本机正式模式";
+      console.log(`VERRA_ASSISTANT_URL=${url}`);
+      console.log(`澄镜 Verra 安装助手已启动：${url}  [模式：${modeLabel}]`);
+      if (opts.exitOnStdinEof) {
+        process.stdin.resume();
+        process.stdin.on("end", () => process.exit(0));
+        process.stdin.on("close", () => process.exit(0));
+      }
+      if (!opts.noOpen) {
+        spawn("open", [url], { detached: true, stdio: "ignore" }).unref();
+      }
+    })
+    .catch((err) => {
+      console.error("启动安装助手失败：", err);
+      process.exit(1);
+    });
+}
