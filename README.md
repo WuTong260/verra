@@ -16,7 +16,7 @@
 
 - [为什么选择澄镜](#为什么选择澄镜)
 - [工作原理与隐私安全](#工作原理与隐私安全)
-- [安装前准备](#安装前准备)
+- [适配机型与安装前准备](#适配机型与安装前准备)
 - [3 分钟快速开始](#3-分钟快速开始)
 - [「澄镜安装助手」5 步流程预览](#澄镜安装助手5-步流程预览)
 - [iPad 端两种路线详解](#ipad-端两种路线详解)
@@ -57,13 +57,15 @@ flowchart LR
 
 ---
 
-## 安装前准备
+## 适配机型与安装前准备
 
-| 项目 | 要求 |
-|---|---|
-| **被控 Mac** | Apple Silicon（M1 / M2 / M3 / M4），macOS 14 或更新版本 |
-| **控制端 iPad** | 推荐 iPadOS 17 或更新版本（无需外接键盘） |
-| **免费邮箱** | 用于注册免费 Cloudflare 账号（**不需要信用卡或银行卡**） |
+| 端侧 | 适配范围 | 说明 |
+|---|---|---|
+| **被控 Mac** | **Apple Silicon（M1 / M2 / M3 / M4 全系）**<br>最低声明 `macOS 13.0`，推荐 **`macOS 14` 及以上** | 覆盖 Mac mini / MacBook Air / MacBook Pro / iMac / Mac Studio / Mac Pro（无屏 Mac mini 自动创建 2× Retina HiDPI 虚拟屏）。**暂不支持 Intel Mac（x86_64）、Windows 或 Linux 主机**。 |
+| **原生 iPad App<br>（路线 B：`VerraPad`）** | **仅限 iPad，`iPadOS 17.0` 及以上**（无需外接键盘） | 覆盖所有可升级 iPadOS 17+ 的机型：iPad Pro 12.9"（第 2 代及更新）/ 10.5" / 11" 全系、iPad Air（第 3 代及更新）、iPad（第 6 代及更新）、iPad mini（第 5 代及更新）。暂不支持安装到 iPhone。 |
+| **浏览器 PWA<br>（路线 A：兜底与跨端）** | 支持 WebRTC 的现代浏览器 | 停留在 **iPadOS 15 / 16** 的老款 iPad 仍可用路线 A 正常连入；**iPhone、另一台 Mac、Windows / Android 浏览器**也可直接打开配对链接应急使用（手势与布局优先针对 iPad 横屏优化）。 |
+| **Apple Pencil 阶梯支持** | 无笔 / 普通 Pencil / Apple Pencil Pro | 无笔纯触控完全可用；普通 Pencil（1代 / 2代 / USB-C）支持压感与倾角（支持悬停的机型可用 240Hz 悬停预览）；**Apple Pencil Pro**（需 iPadOS 17.5+）额外支持笔身旋转角与轻捏呼出快捷栏。 |
+| **免费邮箱** | 任意常用邮箱 | 用于注册免费 Cloudflare 账号（**不需要信用卡或银行卡**）。 |
 
 ---
 

@@ -19,7 +19,7 @@ Every user deploys their own lightweight signaling channel on their own free Clo
 
 - [Why Verra](#why-verra)
 - [Architecture & Privacy](#architecture--privacy)
-- [Prerequisites](#prerequisites)
+- [Supported Devices & Prerequisites](#supported-devices--prerequisites)
 - [3-Minute Quick Start](#3-minute-quick-start)
 - [5-Step Setup Assistant Walkthrough](#5-step-setup-assistant-walkthrough)
 - [Two iPad Client Routes](#two-ipad-client-routes)
@@ -60,13 +60,15 @@ flowchart LR
 
 ---
 
-## Prerequisites
+## Supported Devices & Prerequisites
 
-| Requirement | Details |
-|---|---|
-| **Host Mac** | Apple Silicon (M1 / M2 / M3 / M4), macOS 14 or newer |
-| **Client iPad** | iPadOS 17 or newer recommended (no external keyboard required) |
-| **Email Address** | For a free Cloudflare account (**no credit card required**) |
+| Component | Compatibility | Notes |
+|---|---|---|
+| **Host Mac** | **Apple Silicon (M1 / M2 / M3 / M4)**<br>Minimum `macOS 13.0`, **`macOS 14`+ recommended** | Works on Mac mini, MacBook Air/Pro, iMac, Mac Studio, and Mac Pro (headless Mac minis automatically get a 2× Retina HiDPI virtual display). **Intel Macs (x86_64), Windows, and Linux hosts are not supported** in current prebuilt binaries. |
+| **Native iPad App<br>(Route B: `VerraPad`)** | **iPad only, `iPadOS 17.0` or newer** (no external keyboard needed) | Supports every iPad capable of iPadOS 17+: iPad Pro 12.9" (2nd gen+), 10.5" & all 11" models, iPad Air (3rd gen+), iPad (6th gen+), and iPad mini (5th gen+). Not installable on iPhone. |
+| **Browser PWA<br>(Route A: Fallback)** | Modern browsers with WebRTC | Older iPads on **iPadOS 15 / 16** can still connect via Route A. **iPhone, another Mac, Windows, and Android browsers** can also open the pairing link in a pinch (UI and touch gestures are tailored for landscape iPad use). |
+| **Apple Pencil Tiers** | Touch-only / Standard Pencil / Apple Pencil Pro | Works fully with finger touch alone; Apple Pencil (1st / 2nd gen / USB-C) supports pressure & tilt (240Hz hover on hover-capable iPads); **Apple Pencil Pro** (iPadOS 17.5+) adds barrel roll and squeeze quick-bar. |
+| **Email Address** | Any email address | For a free Cloudflare account (**no credit card required**). |
 
 ---
 
