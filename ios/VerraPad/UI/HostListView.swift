@@ -22,7 +22,7 @@ struct HostListView: View {
                     hostGrid
                 }
             }
-            .navigationTitle("澄镜 Verra")
+            .navigationTitle(VerraL10n.tr("澄镜 Verra", "Verra"))
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button {
@@ -35,13 +35,13 @@ struct HostListView: View {
                     Button {
                         showPasteSheet = true
                     } label: {
-                        Label("粘贴链接", systemImage: "link")
+                        Label(VerraL10n.tr("粘贴链接", "Paste Link"), systemImage: "link")
                     }
 
                     Button {
                         showScanner = true
                     } label: {
-                        Label("扫码配对", systemImage: "qrcode.viewfinder")
+                        Label(VerraL10n.tr("扫码配对", "Scan QR"), systemImage: "qrcode.viewfinder")
                     }
                     .buttonStyle(.borderedProminent)
 
@@ -73,11 +73,11 @@ struct HostListView: View {
             .sheet(isPresented: $showAbout) {
                 aboutSheet
             }
-            .alert("配对提示", isPresented: Binding(
+            .alert(VerraL10n.tr("配对提示", "Pairing"), isPresented: Binding(
                 get: { errorAlert != nil },
                 set: { if !$0 { errorAlert = nil } }
             )) {
-                Button("好", role: .cancel) {}
+                Button(VerraL10n.tr("好", "OK"), role: .cancel) {}
             } message: {
                 Text(errorAlert ?? "")
             }
@@ -90,10 +90,13 @@ struct HostListView: View {
                 .font(.system(size: 56, weight: .light))
                 .foregroundStyle(.cyan)
 
-            Text("配对你的第一台 Mac")
+            Text(VerraL10n.tr("配对你的第一台 Mac", "Pair Your First Mac"))
                 .font(.title2.bold())
 
-            Text("在 Mac 顶部菜单栏打开「澄镜」，点击「配对 iPad」生成二维码，用下方按钮扫码即可一键连接并加密保存到钥匙串。")
+            Text(VerraL10n.tr(
+                "在 Mac 顶部菜单栏打开「澄镜」，点击「配对 iPad」生成二维码，用下方按钮扫码即可一键连接并加密保存到钥匙串。",
+                "Open Verra from your Mac's menu bar, create a pairing QR code, and scan below to connect and save securely in Keychain."
+            ))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -103,7 +106,7 @@ struct HostListView: View {
                 Button {
                     showScanner = true
                 } label: {
-                    Label("扫描 Mac 二维码", systemImage: "qrcode.viewfinder")
+                    Label(VerraL10n.tr("扫描 Mac 二维码", "Scan Mac QR Code"), systemImage: "qrcode.viewfinder")
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
                 }
@@ -113,7 +116,7 @@ struct HostListView: View {
                 Button {
                     showPasteSheet = true
                 } label: {
-                    Label("粘贴配对链接", systemImage: "doc.on.clipboard")
+                    Label(VerraL10n.tr("粘贴配对链接", "Paste Pairing Link"), systemImage: "doc.on.clipboard")
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
                 }
@@ -158,7 +161,7 @@ struct HostListView: View {
                         Circle()
                             .fill(online == true ? Color.green : (online == false ? Color.gray : Color.orange))
                             .frame(width: 8, height: 8)
-                        Text(online == true ? "在线" : (online == false ? "离线" : "检测中"))
+                        Text(online == true ? VerraL10n.tr("在线", "Online") : (online == false ? VerraL10n.tr("离线", "Offline") : VerraL10n.tr("检测中", "Checking")))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -168,7 +171,7 @@ struct HostListView: View {
 
                 HStack {
                     Label(
-                        host.pass != nil ? "已授权免密直连" : "待完成首次配对",
+                        host.pass != nil ? VerraL10n.tr("已授权免密直连", "Paired & Ready") : VerraL10n.tr("待完成首次配对", "Pairing Pending"),
                         systemImage: host.pass != nil ? "checkmark.shield.fill" : "key.fill"
                     )
                     .font(.caption)
@@ -193,7 +196,7 @@ struct HostListView: View {
             Button(role: .destructive) {
                 library.remove(id: host.id)
             } label: {
-                Label("删除此 Mac", systemImage: "trash")
+                Label(VerraL10n.tr("删除此 Mac", "Remove Mac"), systemImage: "trash")
             }
         }
     }
@@ -201,7 +204,7 @@ struct HostListView: View {
     private var pastePairingSheet: some View {
         NavigationStack {
             Form {
-                Section("从 Mac 端复制的配对链接") {
+                Section(VerraL10n.tr("从 Mac 端复制的配对链接", "Pairing Link from Mac")) {
                     TextField("https://verra.xxx.workers.dev/app/?r=...#l=...", text: $pastedInput, axis: .vertical)
                         .lineLimit(3...6)
                         .textInputAutocapitalization(.never)
@@ -213,17 +216,17 @@ struct HostListView: View {
                             pastedInput = clip
                         }
                     } label: {
-                        Label("从剪贴板填入", systemImage: "doc.on.clipboard")
+                        Label(VerraL10n.tr("从剪贴板填入", "Paste from Clipboard"), systemImage: "doc.on.clipboard")
                     }
                 }
             }
-            .navigationTitle("粘贴配对链接")
+            .navigationTitle(VerraL10n.tr("粘贴配对链接", "Paste Pairing Link"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { showPasteSheet = false }
+                    Button(VerraL10n.tr("取消", "Cancel")) { showPasteSheet = false }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("连接") {
+                    Button(VerraL10n.tr("连接", "Connect")) {
                         let raw = pastedInput
                         pastedInput = ""
                         showPasteSheet = false
@@ -238,21 +241,24 @@ struct HostListView: View {
     private var aboutSheet: some View {
         NavigationStack {
             List {
-                Section("关于澄镜 Verra") {
-                    LabeledContent("版本", value: "0.16.1 (原生 iPad 阶段 B)")
+                Section(VerraL10n.tr("关于澄镜 Verra", "About Verra")) {
+                    LabeledContent(VerraL10n.tr("版本", "Version"), value: VerraL10n.tr("0.17.0 (原生 iPad 客户端)", "0.17.0 (Native iPad Client)"))
                     LabeledContent("Bundle ID", value: "com.verra.ipad")
-                    LabeledContent("协议兼容", value: "verra-proto / WebRTC H.264 RTP")
+                    LabeledContent(VerraL10n.tr("协议兼容", "Protocol"), value: "verra-proto / WebRTC H.264 RTP")
                 }
-                Section("开源致谢") {
-                    Text("澄镜 (Verra) 通信协议与主机架构基于 Glass (MIT License, Copyright (c) 2026 Nathan Tarasiuk) 演进，原生 iPad 客户端独立编写，支持无状态栏真全屏与 Apple Pencil Pro 原生交互。")
+                Section(VerraL10n.tr("开源致谢", "Open Source")) {
+                    Text(VerraL10n.tr(
+                        "澄镜 (Verra) 通信协议与主机架构基于 Glass (MIT License, Copyright (c) 2026 Nathan Tarasiuk) 演进，原生 iPad 客户端独立编写，支持无状态栏真全屏与 Apple Pencil Pro 原生交互。",
+                        "Verra's protocol and host architecture build on Glass (MIT License, Copyright (c) 2026 Nathan Tarasiuk). The native iPad client is written from scratch for true status-bar-free fullscreen and Apple Pencil Pro support."
+                    ))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle("关于澄镜")
+            .navigationTitle(VerraL10n.tr("关于澄镜", "About Verra"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { showAbout = false }
+                    Button(VerraL10n.tr("完成", "Done")) { showAbout = false }
                 }
             }
         }
@@ -269,9 +275,9 @@ struct HostListView: View {
 
     private func displayModeLabel(_ mode: DisplayMode) -> String {
         switch mode {
-        case .fit: return "适配满屏"
-        case .mirror: return "镜像主屏"
-        case .extend: return "扩展副屏"
+        case .fit: return VerraL10n.tr("适配满屏", "Fit iPad")
+        case .mirror: return VerraL10n.tr("镜像主屏", "Mirror")
+        case .extend: return VerraL10n.tr("扩展副屏", "Extend")
         }
     }
 }

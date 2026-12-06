@@ -109,7 +109,7 @@ struct SessionView: View {
                     Circle()
                         .fill(controller.phase == .connected ? Color.green : Color.orange)
                         .frame(width: 7, height: 7)
-                    Text("澄镜")
+                    Text(VerraL10n.tr("澄镜", "Verra"))
                         .font(.caption2.weight(.semibold))
                 }
                 .padding(.horizontal, 12)
@@ -148,7 +148,7 @@ struct SessionView: View {
                 Button {
                     keyboardActive.toggle()
                 } label: {
-                    Label("键盘", systemImage: keyboardActive ? "keyboard.chevron.compact.down" : "keyboard")
+                    Label(VerraL10n.tr("键盘", "Keyboard"), systemImage: keyboardActive ? "keyboard.chevron.compact.down" : "keyboard")
                         .font(.caption.weight(.medium))
                 }
                 .buttonStyle(.bordered)
@@ -158,7 +158,7 @@ struct SessionView: View {
                     controller.setTouchMode(controller.touchMode == .direct ? .trackpad : .direct)
                 } label: {
                     Label(
-                        controller.touchMode == .direct ? "直点" : "触控板",
+                        controller.touchMode == .direct ? VerraL10n.tr("直点", "Direct") : VerraL10n.tr("触控板", "Trackpad"),
                         systemImage: controller.touchMode == .direct ? "hand.tap" : "rectangle.and.hand.point.up.left"
                     )
                     .font(.caption.weight(.medium))
@@ -177,7 +177,7 @@ struct SessionView: View {
                 Button {
                     controller.pushClipboardToMac(paste: true)
                 } label: {
-                    Label("粘贴", systemImage: "doc.on.clipboard")
+                    Label(VerraL10n.tr("粘贴", "Paste"), systemImage: "doc.on.clipboard")
                         .font(.caption.weight(.medium))
                 }
                 .buttonStyle(.bordered)
@@ -185,7 +185,7 @@ struct SessionView: View {
                 Button {
                     showSettings = true
                 } label: {
-                    Label("显示", systemImage: "display")
+                    Label(VerraL10n.tr("显示", "Display"), systemImage: "display")
                         .font(.caption.weight(.medium))
                 }
                 .buttonStyle(.bordered)
@@ -220,7 +220,7 @@ struct SessionView: View {
     }
 
     private var hudPill: some View {
-        let route = controller.usingRelay == true ? "中继" : "直连"
+        let route = controller.usingRelay == true ? VerraL10n.tr("中继", "Relay") : VerraL10n.tr("直连", "Direct")
         return Text(String(
             format: "%.0f fps | %.1f Mb/s | RTT %.0f ms | %@",
             controller.fps, controller.mbps, controller.rttMs, route
@@ -242,7 +242,7 @@ struct SessionView: View {
                     .foregroundStyle(.white.opacity(0.9))
                     .multilineTextAlignment(.center)
                 if let detail = controller.lastErrorDetail, detail != text {
-                    Text("上次错误：\(detail)")
+                    Text(VerraL10n.tr("上次错误：\(detail)", "Last error: \(detail)"))
                         .font(.caption)
                         .foregroundStyle(.orange)
                         .multilineTextAlignment(.center)
@@ -260,7 +260,7 @@ struct SessionView: View {
                 Text(text)
                     .font(.subheadline)
                     .multilineTextAlignment(.center)
-                Button("返回重新配对") {
+                Button(VerraL10n.tr("返回重新配对", "Back to Pair Again")) {
                     controller.stop()
                     onDisconnect()
                 }
@@ -271,16 +271,16 @@ struct SessionView: View {
 
             if case .reconnecting = controller.phase {
                 HStack(spacing: 12) {
-                    Button("立即重试") { controller.retryNow() }
+                    Button(VerraL10n.tr("立即重试", "Retry Now")) { controller.retryNow() }
                         .buttonStyle(.borderedProminent)
-                    Button("断开返回") {
+                    Button(VerraL10n.tr("断开返回", "Disconnect")) {
                         controller.stop()
                         onDisconnect()
                     }
                     .buttonStyle(.bordered)
                 }
             } else if case .connecting = controller.phase {
-                Button("取消") {
+                Button(VerraL10n.tr("取消", "Cancel")) {
                     controller.stop()
                     onDisconnect()
                 }
@@ -295,47 +295,50 @@ struct SessionView: View {
     private var settingsSheet: some View {
         NavigationStack {
             Form {
-                Section("显示模式") {
-                    Picker("显示模式", selection: Binding(
+                Section(VerraL10n.tr("显示模式", "Display Mode")) {
+                    Picker(VerraL10n.tr("显示模式", "Display Mode"), selection: Binding(
                         get: { controller.displayMode },
                         set: { controller.setDisplayMode($0) }
                     )) {
-                        Text("适配本机满屏（会暂关 Mac 显示器）").tag(DisplayMode.fit)
-                        Text("镜像 Mac 主显示器").tag(DisplayMode.mirror)
-                        Text("作为 Mac 第二块扩展屏").tag(DisplayMode.extend)
+                        Text(VerraL10n.tr("适配本机满屏（会暂关 Mac 显示器）", "Fit iPad Screen (blanks Mac display)")).tag(DisplayMode.fit)
+                        Text(VerraL10n.tr("镜像 Mac 主显示器", "Mirror Mac Main Display")).tag(DisplayMode.mirror)
+                        Text(VerraL10n.tr("作为 Mac 第二块扩展屏", "Extend as Second Display")).tag(DisplayMode.extend)
                     }
                     .pickerStyle(.inline)
                 }
 
-                Section("触控与 Apple Pencil Pro") {
-                    Picker("手指触控模式", selection: Binding(
+                Section(VerraL10n.tr("触控与 Apple Pencil Pro", "Touch & Apple Pencil Pro")) {
+                    Picker(VerraL10n.tr("手指触控模式", "Touch Mode"), selection: Binding(
                         get: { controller.touchMode },
                         set: { controller.setTouchMode($0) }
                     )) {
-                        Text("直点触控（指哪点哪，长按右键）").tag(TouchMode.direct)
-                        Text("虚拟触控板（单指移动指针，双指右键）").tag(TouchMode.trackpad)
+                        Text(VerraL10n.tr("直点触控（指哪点哪，长按右键）", "Direct Touch (tap to click, long-press right-click)")).tag(TouchMode.direct)
+                        Text(VerraL10n.tr("虚拟触控板（单指移动指针，双指右键）", "Virtual Trackpad (1-finger move, 2-finger right-click)")).tag(TouchMode.trackpad)
                     }
                     .pickerStyle(.inline)
 
-                    Text("Apple Pencil Pro 始终支持悬停预览、240 Hz 压感、倾角与笔身旋转；轻捏笔身可随时呼出/收起底部快捷栏，轻点两下触发右键。")
+                    Text(VerraL10n.tr(
+                        "Apple Pencil Pro 始终支持悬停预览、240 Hz 压感、倾角与笔身旋转；轻捏笔身可随时呼出/收起底部快捷栏，轻点两下触发右键。",
+                        "Apple Pencil Pro always supports hover preview, 240 Hz pressure, tilt, and barrel roll. Squeeze to toggle the shortcut bar; double-tap to right-click."
+                    ))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
 
-                Section("工具") {
-                    Toggle("显示实时延迟信息 (HUD)", isOn: Binding(
+                Section(VerraL10n.tr("工具", "Tools")) {
+                    Toggle(VerraL10n.tr("显示实时延迟信息 (HUD)", "Show Live Stats HUD"), isOn: Binding(
                         get: { controller.showHUD },
                         set: { _ in controller.toggleHUD() }
                     ))
-                    Button("仅同步 iPad 剪贴板到 Mac（不自动粘贴）") {
+                    Button(VerraL10n.tr("仅同步 iPad 剪贴板到 Mac（不自动粘贴）", "Sync iPad Clipboard to Mac (No Paste)")) {
                         controller.pushClipboardToMac(paste: false)
                     }
                 }
             }
-            .navigationTitle("显示与操控设置")
+            .navigationTitle(VerraL10n.tr("显示与操控设置", "Display & Input Settings"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { showSettings = false }
+                    Button(VerraL10n.tr("完成", "Done")) { showSettings = false }
                 }
             }
         }

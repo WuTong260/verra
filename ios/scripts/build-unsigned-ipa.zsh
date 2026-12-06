@@ -62,6 +62,19 @@ STAGE_DIR="${WORK_DIR}/stage"
 mkdir -p "${STAGE_DIR}/Payload" "$OUT_DIR"
 cp -R "$APP_PATH" "${STAGE_DIR}/Payload/VerraPad.app"
 
+# Inject en / zh-Hans InfoPlist.strings so iPadOS shows "Verra" on English iPads and "澄镜" on Chinese iPads.
+mkdir -p "${STAGE_DIR}/Payload/VerraPad.app/en.lproj" "${STAGE_DIR}/Payload/VerraPad.app/zh-Hans.lproj"
+cat > "${STAGE_DIR}/Payload/VerraPad.app/en.lproj/InfoPlist.strings" <<'STRINGS'
+"CFBundleDisplayName" = "Verra";
+"NSCameraUsageDescription" = "Used only to scan the pairing QR code shown by Verra on your Mac. No photos or videos are saved.";
+"NSLocalNetworkUsageDescription" = "Used to establish a low-latency encrypted peer-to-peer connection with Verra on your Mac over your local network.";
+STRINGS
+cat > "${STAGE_DIR}/Payload/VerraPad.app/zh-Hans.lproj/InfoPlist.strings" <<'STRINGS'
+"CFBundleDisplayName" = "澄镜";
+"NSCameraUsageDescription" = "用于扫描 Mac 端澄镜生成的配对二维码，不会保存任何影像。";
+"NSLocalNetworkUsageDescription" = "用于在局域网内与你的 Mac 端澄镜建立低延迟点对点加密连接。";
+STRINGS
+
 # Strip local debug symbols / N_OSO paths so no build host paths remain in the public IPA.
 /usr/bin/strip -x "${STAGE_DIR}/Payload/VerraPad.app/VerraPad"
 

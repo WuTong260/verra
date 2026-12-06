@@ -54,7 +54,7 @@ final class HostLibrary {
     /// Parses a scanned QR code or pasted pairing link and returns `(host, oneTimeLinkCode)`.
     func parseAndPrepareHost(from rawInput: String, defaultRelayURL: URL? = nil) throws -> (PairedHost, String?) {
         guard let parsed = PairingParser.parsePairing(rawInput) else {
-            throw SignalingError.unexpectedResponse("未识别到有效的澄镜配对二维码或链接")
+            throw SignalingError.unexpectedResponse(VerraL10n.tr("未识别到有效的澄镜配对二维码或链接", "Unrecognized Verra pairing QR code or link"))
         }
         guard let hostKey = parsed.hostKey, HostIdentity.isValidHostKey(hostKey),
               let hostID = HostIdentity.hostID(fromPublicKey: hostKey) else {

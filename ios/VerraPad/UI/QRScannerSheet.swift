@@ -1,5 +1,6 @@
 import AVFoundation
 import SwiftUI
+import VerraCore
 
 /// Native camera QR code scanner for pairing with Mac menu bar's QR code.
 struct QRScannerSheet: View {
@@ -20,13 +21,13 @@ struct QRScannerSheet: View {
                         .frame(width: 260, height: 260)
                     Spacer()
                     VStack(spacing: 12) {
-                        Text("对准 Mac 菜单栏「澄镜」中的配对二维码")
+                        Text(VerraL10n.tr("对准 Mac 菜单栏「澄镜」中的配对二维码", "Point at the pairing QR code in Verra on your Mac"))
                             .font(.subheadline.weight(.medium))
                             .padding(.horizontal, 16)
                             .padding(.vertical, 8)
                             .background(.ultraThinMaterial, in: Capsule())
 
-                        Button("改为手动粘贴链接") {
+                        Button(VerraL10n.tr("改为手动粘贴链接", "Paste Link Manually")) {
                             onManualPaste()
                         }
                         .buttonStyle(.bordered)
@@ -34,11 +35,11 @@ struct QRScannerSheet: View {
                     .padding(.bottom, 32)
                 }
             }
-            .navigationTitle("扫码配对")
+            .navigationTitle(VerraL10n.tr("扫码配对", "Scan QR Code"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("关闭") { dismiss() }
+                    Button(VerraL10n.tr("关闭", "Close")) { dismiss() }
                 }
             }
         }
@@ -136,7 +137,7 @@ private final class ScannerViewController: UIViewController, AVCaptureMetadataOu
 
     private func showUnavailableLabel() {
         let label = UILabel()
-        label.text = "当前设备无法调用相机，请点击下方手动粘贴链接"
+        label.text = VerraL10n.tr("当前设备无法调用相机，请点击下方手动粘贴链接", "Camera unavailable on this device. Tap below to paste the link manually.")
         label.textColor = .secondaryLabel
         label.numberOfLines = 0
         label.textAlignment = .center

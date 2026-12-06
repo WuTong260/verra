@@ -68,7 +68,7 @@ final class WebRTCSession: NSObject, @unchecked Sendable {
     }
 
     func connect() async throws {
-        delegate?.webrtcDidUpdateStage("1/5 正在连接信令中继…")
+        delegate?.webrtcDidUpdateStage(VerraL10n.tr("1/5 正在连接信令中继…", "1/5 Connecting to signaling relay…"))
         let sig = try signaling.openSession(relayURL: relayURL, hostKey: hostKey)
         self.signalingSession = sig
 
@@ -78,7 +78,7 @@ final class WebRTCSession: NSObject, @unchecked Sendable {
             throw SignalingError.hostOffline
         }
 
-        delegate?.webrtcDidUpdateStage("2/5 正在初始化视频通道…")
+        delegate?.webrtcDidUpdateStage(VerraL10n.tr("2/5 正在初始化视频通道…", "2/5 Initializing video pipeline…"))
         let config = RTCConfiguration()
         config.sdpSemantics = .unifiedPlan
         config.bundlePolicy = .maxBundle
@@ -94,7 +94,7 @@ final class WebRTCSession: NSObject, @unchecked Sendable {
         let constraints = RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
         guard let pc = Self.factory.peerConnection(with: config, constraints: constraints, delegate: self) else {
             sig.close()
-            throw SignalingError.unexpectedResponse("无法初始化 RTCPeerConnection")
+            throw SignalingError.unexpectedResponse(VerraL10n.tr("无法初始化 RTCPeerConnection", "Failed to initialize RTCPeerConnection"))
         }
         self.peerConnection = pc
 
@@ -103,7 +103,7 @@ final class WebRTCSession: NSObject, @unchecked Sendable {
         dgramConfig.isOrdered = false
         dgramConfig.maxRetransmits = 0
         guard let dgram = pc.dataChannel(forLabel: "d", configuration: dgramConfig) else {
-            throw SignalingError.unexpectedResponse("无法创建数据报通道")
+            throw SignalingError.unexpectedResponse(VerraL10n.tr("无法创建数据报通道", "Failed to create datagram channel"))
         }
         dgram.delegate = self
         self.dgramChannel = dgram
@@ -124,17 +124,17 @@ final class WebRTCSession: NSObject, @unchecked Sendable {
         self.videoTransceivers = transceivers
 
         // 3. Create offer and wait up to 3s for ICE gathering
-        delegate?.webrtcDidUpdateStage("3/5 正在收集网络候选地址…")
+        delegate?.webrtcDidUpdateStage(VerraL10n.tr("3/5 正在收集网络候选地址…", "3/5 Gathering network candidates…"))
         let offer = try await createOffer(pc: pc)
         try await setLocalDescription(pc: pc, sdp: offer)
         await waitForICEGathering(pc: pc, timeoutSeconds: 3.0)
 
         guard let gatheredOffer = pc.localDescription?.sdp else {
-            throw SignalingError.unexpectedResponse("本地 Offer SDP 为空")
+            throw SignalingError.unexpectedResponse(VerraL10n.tr("本地 Offer SDP 为空", "Local offer SDP is empty"))
         }
 
         // 4. Exchange offer -> signed answer & verify host P-256 ECDSA signature
-        delegate?.webrtcDidUpdateStage("4/5 正在向 Mac 发送连接请求…")
+        delegate?.webrtcDidUpdateStage(VerraL10n.tr("4/5 正在向 Mac 发送连接请求…", "4/5 Sending connection request to Mac…"))
         let answer = try await sig.exchangeOffer(gatheredOffer, timeoutSeconds: 15.0)
         sig.close()
         self.signalingSession = nil
@@ -149,7 +149,7 @@ final class WebRTCSession: NSObject, @unchecked Sendable {
         }
 
         // 5. Wait for DataChannel "d" to open (ICE + DTLS ready)
-        delegate?.webrtcDidUpdateStage("5/5 正在建立端到端加密通道…")
+        delegate?.webrtcDidUpdateStage(VerraL10n.tr("5/5 正在建立端到端加密通道…", "5/5 Establishing encrypted peer-to-peer link…"))
         try await waitForDataChannelOpen(timeoutSeconds: 20.0)
 
         // 6. Open reliable control ("bi") and input ("uni") channels
@@ -283,7 +283,7 @@ final class WebRTCSession: NSObject, @unchecked Sendable {
             }
             if let cont = self.dataChannelOpenContinuation {
                 self.dataChannelOpenContinuation = nil
-                cont.resume(throwing: SignalingError.remoteError("连接已关闭"))
+                cont.resume(throwing: SignalingError.remoteError(VerraL10n.tr("连接已关闭", "Connection closed")))
             }
             for ch in [self.controlChannel, self.inputChannel] {
                 if let ch, ch.readyState == .open {
@@ -354,7 +354,7 @@ final class WebRTCSession: NSObject, @unchecked Sendable {
             pc.offer(for: constraints) { sdp, error in
                 if let error { cont.resume(throwing: error) }
                 else if let sdp { cont.resume(returning: sdp) }
-                else { cont.resume(throwing: SignalingError.unexpectedResponse("createOffer 返回空")) }
+                else { cont.resume(throwing: SignalingError.unexpectedResponse(VerraL10n.tr("createOffer 返回空", "createOffer returned empty SDP"))) }
             }
         }
     }
@@ -400,7 +400,7 @@ final class WebRTCSession: NSObject, @unchecked Sendable {
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
             queue.async { [weak self] in
                 guard let self else {
-                    cont.resume(throwing: SignalingError.remoteError("会话已释放"))
+                    cont.resume(throwing: SignalingError.remoteError(VerraL10n.tr("会话已释放", "Session released")))
                     return
                 }
                 if self.dgramChannel?.readyState == .open {
@@ -443,11 +443,11 @@ extension WebRTCSession: RTCPeerConnectionDelegate {
                 guard let self else { return }
                 if let cont = self.dataChannelOpenContinuation {
                     self.dataChannelOpenContinuation = nil
-                    cont.resume(throwing: SignalingError.remoteError("无法与目标 Mac 建立直连"))
+                    cont.resume(throwing: SignalingError.remoteError(VerraL10n.tr("无法与目标 Mac 建立直连", "Could not establish direct peer connection")))
                 }
                 if !self.isClosed {
                     self.isClosed = true
-                    self.delegate?.webrtcDidDisconnect(reason: newState == .failed ? "连接中断" : "连接已关闭")
+                    self.delegate?.webrtcDidDisconnect(reason: newState == .failed ? VerraL10n.tr("连接中断", "Connection lost") : VerraL10n.tr("连接已关闭", "Connection closed"))
                 }
             }
         }
@@ -487,7 +487,7 @@ extension WebRTCSession: RTCDataChannelDelegate {
                     cont.resume()
                 } else if dataChannel.readyState == .closed, !self.isClosed {
                     self.isClosed = true
-                    self.delegate?.webrtcDidDisconnect(reason: "数据通道已断开")
+                    self.delegate?.webrtcDidDisconnect(reason: VerraL10n.tr("数据通道已断开", "Data channel closed"))
                 }
             } else if dataChannel === self.controlChannel, dataChannel.readyState == .open {
                 self.flushControlQueue()
@@ -507,7 +507,7 @@ extension WebRTCSession: RTCDataChannelDelegate {
         if dataChannel === controlChannel {
             if !buffer.isBinary {
                 if String(data: buffer.data, encoding: .utf8) == "end", !isClosed {
-                    delegate?.webrtcDidDisconnect(reason: "控制通道已关闭")
+                    delegate?.webrtcDidDisconnect(reason: VerraL10n.tr("控制通道已关闭", "Control channel closed"))
                 }
                 return
             }
@@ -522,7 +522,7 @@ extension WebRTCSession: RTCDataChannelDelegate {
                         }
                     }
                 } catch {
-                    self.delegate?.webrtcDidDisconnect(reason: "控制流帧解析失败")
+                    self.delegate?.webrtcDidDisconnect(reason: VerraL10n.tr("控制流帧解析失败", "Control stream framing error"))
                 }
             }
         }

@@ -182,7 +182,7 @@ export function serveRtc({ port, hostKey, signalUrl, log, onVideo = () => {}, on
     const next = async (timeoutMs) => {
       const deadline = Date.now() + timeoutMs;
       while (!inbox.length) {
-        if (ws.readyState >= WebSocket.CLOSING) throw new Error('无法连接澄镜信令服务');
+        if (ws.readyState >= WebSocket.CLOSING) throw new Error('Unable to reach Verra signaling service');
         if (Date.now() > deadline) throw new Error('the computer didn’t answer');
         await Promise.race([new Promise((r) => { wake = r; }), closed, sleep(deadline - Date.now())]);
       }
@@ -190,7 +190,7 @@ export function serveRtc({ port, hostKey, signalUrl, log, onVideo = () => {}, on
     };
     try {
       const hello = await next(10_000);
-      if (hello.t !== 'hello') throw new Error('澄镜信令服务响应异常');
+      if (hello.t !== 'hello') throw new Error('Unexpected response from Verra signaling service');
       if (!hello.online) throw new Error('This computer is offline, or remote access is turned off on it.');
       stillWanted();
       const local = ['localhost', '127.0.0.1'].includes(new URL(signalUrl, globalThis.location?.href).hostname);
@@ -245,7 +245,7 @@ export function serveRtc({ port, hostKey, signalUrl, log, onVideo = () => {}, on
       const reply = await next(15_000);
       const tAnswered = performance.now();
       if (reply.t === 'error') throw new Error(reply.msg);
-      if (reply.t !== 'answer') throw new Error('澄镜信令服务响应异常');
+      if (reply.t !== 'answer') throw new Error('Unexpected response from Verra signaling service');
       if (!(await verifyAnswer(hostKey, offer, reply.sdp, reply.sig))) {
         throw new Error("Couldn't verify this computer's identity; not connecting.");
       }

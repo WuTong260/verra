@@ -1,14 +1,26 @@
 #!/bin/zsh
 set -euo pipefail
 
-# 澄镜 Verra 安装助手离线/本地一键启动器
-# 无需预先安装 Node.js、Homebrew 或 Xcode 命令行工具：
-# 若系统未检测到 Node 20+，将自动下载官方便携版 Node 到缓存目录（不污染系统）。
+# Verra Setup Assistant launcher (auto-downloads portable Node 22 if Node 20+ is missing).
 
 SCRIPT_DIR="${0:A:h}"
 ROOT_DIR="${SCRIPT_DIR:h}"
 CACHE_DIR="${VERRA_SETUP_CACHE:-${HOME}/Library/Caches/VerraSetup}"
 NODE_VERSION="v22.14.0"
+
+IS_ZH=0
+if [[ "${VERRA_LANG:-}" == zh* ]]; then
+  IS_ZH=1
+elif [[ "${VERRA_LANG:-}" != en* ]]; then
+  _sys_lang=$(/usr/bin/defaults read -g AppleLanguages 2>/dev/null | head -n 2 | tr -d '()," \n' || true)
+  if [[ "$_sys_lang" == zh* || "${LANG:-}" == zh* ]]; then
+    IS_ZH=1
+  fi
+fi
+
+say() {
+  if (( IS_ZH )); then print "$1"; else print "$2"; fi
+}
 
 find_compatible_node() {
   local candidate
@@ -38,7 +50,9 @@ ensure_portable_node() {
   local tarball="node-${NODE_VERSION}-darwin-${arch}.tar.gz"
   local url="https://nodejs.org/dist/${NODE_VERSION}/${tarball}"
   mkdir -p "$CACHE_DIR"
-  print ">>> 未检测到 Node.js 20+，正在自动获取便携版 Node (${NODE_VERSION} ${arch})..."
+  say \
+    ">>> 未检测到 Node.js 20+，正在自动获取便携版 Node (${NODE_VERSION} ${arch})..." \
+    ">>> Node.js 20+ not found; downloading portable Node (${NODE_VERSION} ${arch})..."
   local tmp_tgz="${CACHE_DIR}/${tarball}.tmp"
   curl -fL --progress-bar "$url" -o "$tmp_tgz"
   rm -rf "${CACHE_DIR}/node" "${CACHE_DIR}/node-extract"
@@ -55,5 +69,7 @@ if [[ -z "$NODE_BIN" ]]; then
 fi
 
 export PATH="${NODE_BIN:h}:${PATH}"
-print ">>> 正在启动澄镜 Verra 图形化安装助手（使用 ${NODE_BIN}）..."
+say \
+  ">>> 正在启动澄镜 Verra 图形化安装助手（使用 ${NODE_BIN}）..." \
+  ">>> Launching Verra Setup Assistant (using ${NODE_BIN})..."
 exec "$NODE_BIN" "${SCRIPT_DIR}/server.mjs" --root "$ROOT_DIR" "$@"

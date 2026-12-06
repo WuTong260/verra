@@ -365,8 +365,8 @@ export function createDevice({ ui, push, control, log, input, screens, streams, 
       }
     } else if (state === 'off' || state === 'install') {
       items.push(note(push.owner
-        ? 'When an agent needs you, someone asks to connect, or a message comes, even with 澄镜 closed.'
-        : 'When a message comes, even with 澄镜 closed.'));
+        ? 'When an agent needs you, someone asks to connect, or a message comes, even with Verra closed.'
+        : 'When a message comes, even with Verra closed.'));
     }
     items.push(hr());
     if (fast()) {
@@ -433,7 +433,7 @@ export function createDevice({ ui, push, control, log, input, screens, streams, 
       }));
     }
     if (installPrompt) {
-      items.push(hr(), ui.menuItem(t('Install 澄镜'), t('its own window and icon'), {
+      items.push(hr(), ui.menuItem(t('Install Verra'), t('its own window and icon'), {
         onSelect: async () => {
           ui.closeMenus();
           await installPrompt.prompt();
@@ -442,7 +442,7 @@ export function createDevice({ ui, push, control, log, input, screens, streams, 
         },
       }));
     } else if (ios && !standalone) {
-      items.push(hr(), note('Add 澄镜 to your Home Screen (Share › Add to Home Screen) for full screen and notifications.'));
+      items.push(hr(), note('Add Verra to your Home Screen (Share › Add to Home Screen) for full screen and notifications.'));
     }
     ui.setDeviceItems(items);
   }

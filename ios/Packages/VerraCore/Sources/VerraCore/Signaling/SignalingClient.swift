@@ -50,13 +50,13 @@ public enum SignalingError: LocalizedError, Equatable, Sendable {
 
     public var errorDescription: String? {
         switch self {
-        case .invalidRelayURL: return "中继服务器地址无效"
-        case .invalidHostKey: return "Mac 主机公钥格式无效"
-        case .hostOffline: return "目标 Mac 当前离线，或未开启远程访问"
-        case let .unexpectedResponse(msg): return "澄镜信令服务响应异常：\(msg)"
+        case .invalidRelayURL: return VerraL10n.tr("中继服务器地址无效", "Invalid relay URL")
+        case .invalidHostKey: return VerraL10n.tr("Mac 主机公钥格式无效", "Invalid Mac host public key")
+        case .hostOffline: return VerraL10n.tr("目标 Mac 当前离线，或未开启远程访问", "This Mac is offline or remote access is turned off")
+        case let .unexpectedResponse(msg): return VerraL10n.tr("澄镜信令服务响应异常：\(msg)", "Unexpected Verra signaling response: \(msg)")
         case let .remoteError(msg): return msg
-        case .signatureVerificationFailed: return "无法验证目标 Mac 的身份签名，已中止连接"
-        case .timedOut: return "等待 Mac 响应超时"
+        case .signatureVerificationFailed: return VerraL10n.tr("无法验证目标 Mac 的身份签名，已中止连接", "Could not verify the Mac's identity signature; connection aborted")
+        case .timedOut: return VerraL10n.tr("等待 Mac 响应超时", "Timed out waiting for the Mac to respond")
         }
     }
 }
@@ -99,7 +99,7 @@ public final class SignalingClient: Sendable {
 
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            throw SignalingError.unexpectedResponse("HTTP 状态异常")
+            throw SignalingError.unexpectedResponse(VerraL10n.tr("HTTP 状态异常", "Unexpected HTTP status"))
         }
         struct OnlineReply: Decodable {
             let online: [String: Bool]
@@ -156,7 +156,7 @@ public final class SignalingSession: @unchecked Sendable {
     public func receiveHello(timeoutSeconds: Double = 12.0) async throws -> SignalHello {
         let json = try await receiveJSON(timeoutSeconds: timeoutSeconds)
         guard json["t"] as? String == "hello" else {
-            throw SignalingError.unexpectedResponse("未收到 hello")
+            throw SignalingError.unexpectedResponse(VerraL10n.tr("未收到 hello", "Missing hello frame"))
         }
         let online = json["online"] as? Bool ?? false
         var servers: [ICEServerConfig] = []
@@ -177,20 +177,20 @@ public final class SignalingSession: @unchecked Sendable {
             "sdp": offerSDP
         ])
         guard let text = String(data: payload, encoding: .utf8) else {
-            throw SignalingError.unexpectedResponse("无法编码 offer")
+            throw SignalingError.unexpectedResponse(VerraL10n.tr("无法编码 offer", "Failed to encode offer"))
         }
         try await task.send(.string(text))
 
         let reply = try await receiveJSON(timeoutSeconds: timeoutSeconds)
         let type = reply["t"] as? String ?? ""
         if type == "error" {
-            let msg = reply["msg"] as? String ?? "主机拒绝了连接请求"
+            let msg = reply["msg"] as? String ?? VerraL10n.tr("主机拒绝了连接请求", "The Mac rejected the connection")
             throw SignalingError.remoteError(msg)
         }
         guard type == "answer",
               let answerSDP = reply["sdp"] as? String,
               let sig = reply["sig"] as? String else {
-            throw SignalingError.unexpectedResponse("answer 字段不完整")
+            throw SignalingError.unexpectedResponse(VerraL10n.tr("answer 字段不完整", "Incomplete answer payload"))
         }
         guard HostIdentity.verifyAnswer(
             hostKey: hostKey,
@@ -219,7 +219,7 @@ public final class SignalingSession: @unchecked Sendable {
                     case let .data(raw):
                         return raw
                     @unknown default:
-                        throw SignalingError.unexpectedResponse("不支持的 WebSocket 帧类型")
+                        throw SignalingError.unexpectedResponse(VerraL10n.tr("不支持的 WebSocket 帧类型", "Unsupported WebSocket frame"))
                     }
                 } catch {
                     if let http = wsTask.response as? HTTPURLResponse {
@@ -240,7 +240,7 @@ public final class SignalingSession: @unchecked Sendable {
             return first
         }
         guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw SignalingError.unexpectedResponse("JSON 格式非法")
+            throw SignalingError.unexpectedResponse(VerraL10n.tr("JSON 格式非法", "Invalid JSON payload"))
         }
         return object
     }

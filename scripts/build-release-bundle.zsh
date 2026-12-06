@@ -34,11 +34,11 @@ mkdir -p \
   "${BUNDLE}/docs"
 
 # 1. Native standalone macOS Setup Assistant window + Node.js backend
-ASSISTANT_APP="${DIST_DIR}/澄镜安装助手.app"
+ASSISTANT_APP="${DIST_DIR}/Verra Setup Assistant.app"
 if [[ ! -d "$ASSISTANT_APP" ]]; then
   "${REPO_ROOT}/assistant/native/build-assistant-app.zsh"
 fi
-cp -R "$ASSISTANT_APP" "${BUNDLE}/澄镜安装助手.app"
+cp -R "$ASSISTANT_APP" "${BUNDLE}/Verra Setup Assistant.app"
 
 cp "${REPO_ROOT}/assistant/server.mjs" "${BUNDLE}/assistant/"
 cp "${REPO_ROOT}/assistant/qr.mjs" "${BUNDLE}/assistant/"

@@ -22,7 +22,7 @@ final class SessionController {
     private let library: HostLibrary
     private var linkCode: String?
 
-    private(set) var phase: SessionPhase = .connecting("正在连接中继服务…")
+    private(set) var phase: SessionPhase = .connecting(VerraL10n.tr("正在连接中继服务…", "Connecting to relay…"))
     private(set) var videoTrack: RTCVideoTrack?
     private(set) var displays: [DisplayInfo] = []
     private(set) var streams: [DisplayInfo] = []
@@ -107,7 +107,7 @@ final class SessionController {
             if audioEnabled { audioPlayer.start() }
             let now = ProcessInfo.processInfo.systemUptime
             if rtcSession != nil && lastDatagramTime > 0 && (now - lastDatagramTime) > 2.5 {
-                forceReconnect(reason: "恢复前台，正在重连…")
+                forceReconnect(reason: VerraL10n.tr("恢复前台，正在重连…", "Resuming session, reconnecting…"))
             }
         } else {
             rtcSession?.sendControl(.video(on: false))
@@ -160,11 +160,11 @@ final class SessionController {
 
     func pushClipboardToMac(paste: Bool = false) {
         guard let text = UIPasteboard.general.string, !text.isEmpty else {
-            showToast("iPad 剪贴板为空")
+            showToast(VerraL10n.tr("iPad 剪贴板为空", "iPad clipboard is empty"))
             return
         }
         rtcSession?.sendControl(.clipboard(text: text, html: nil, paste: paste))
-        showToast(paste ? "已发送并粘贴到 Mac" : "已同步剪贴板到 Mac")
+        showToast(paste ? VerraL10n.tr("已发送并粘贴到 Mac", "Sent & pasted to Mac") : VerraL10n.tr("已同步剪贴板到 Mac", "Clipboard synced to Mac"))
     }
 
     func sendInput(_ event: InputEvent) {
@@ -187,7 +187,7 @@ final class SessionController {
     }
 
     func retryNow() {
-        forceReconnect(reason: "正在重新连接…")
+        forceReconnect(reason: VerraL10n.tr("正在重新连接…", "Reconnecting…"))
     }
 
     // MARK: - Connection Loop
@@ -195,7 +195,7 @@ final class SessionController {
     private func runConnectionLoop() async {
         var delayNs: UInt64 = 2_000_000_000
         while !isStopped && !Task.isCancelled {
-            phase = .connecting("正在连接 \(host.name)…")
+            phase = .connecting(VerraL10n.tr("正在连接 \(host.name)…", "Connecting to \(host.name)…"))
             let session = WebRTCSession(relayURL: host.relayURL, hostKey: host.hostKey)
             session.delegate = self
             self.rtcSession = session
@@ -268,7 +268,7 @@ final class SessionController {
                 self.rtcSession?.sendDatagram(DatagramCodec.ping(clientMs: nowMs))
                 let silence = ProcessInfo.processInfo.systemUptime - self.lastDatagramTime
                 if self.phase == .connected && silence > 3.5 {
-                    self.forceReconnect(reason: "连接超时，正在重连…")
+                    self.forceReconnect(reason: VerraL10n.tr("连接超时，正在重连…", "Connection timed out, reconnecting…"))
                     break
                 }
                 try? await Task.sleep(nanoseconds: 500_000_000)
@@ -304,7 +304,7 @@ final class SessionController {
                 guard let self, !self.isStopped else { return }
                 let types = Set(path.availableInterfaces.map(\.type))
                 if let prev = lastStatus, prev == .satisfied, path.status == .satisfied, types != lastInterfaceTypes {
-                    self.forceReconnect(reason: "网络切换，正在重连…")
+                    self.forceReconnect(reason: VerraL10n.tr("网络切换，正在重连…", "Network changed, reconnecting…"))
                 }
                 lastStatus = path.status
                 lastInterfaceTypes = types
@@ -380,16 +380,16 @@ extension SessionController: WebRTCSessionDelegate {
     nonisolated func webrtcDidOpen() {
         Task { @MainActor [weak self] in
             guard let self else { return }
-            self.phase = .connecting("正在验证设备通行证…")
+            self.phase = .connecting(VerraL10n.tr("正在验证设备通行证…", "Verifying device pass…"))
             self.lastDatagramTime = ProcessInfo.processInfo.systemUptime
-            let deviceLabel = "澄镜 \(UIDevice.current.model)"
+            let deviceLabel = VerraL10n.tr("澄镜 \(UIDevice.current.model)", "Verra \(UIDevice.current.model)")
             self.rtcSession?.sendControl(.hello(
                 token: nil,
                 link: self.linkCode,
                 pass: self.host.pass,
                 device: deviceLabel,
                 codecs: ["h264", "opus", "nack"],
-                ua: "VerraPad/0.16.1 (iPadOS \(UIDevice.current.systemVersion))",
+                ua: "VerraPad/0.17.0 (iPadOS \(UIDevice.current.systemVersion))",
                 cursor: true,
                 acks: true
             ))
@@ -442,7 +442,7 @@ extension SessionController: WebRTCSessionDelegate {
                 if msg == "unauthorized" {
                     self.host.pass = nil
                     self.library.upsert(self.host)
-                    self.phase = .denied("设备通行证已失效，请重新扫码配对")
+                    self.phase = .denied(VerraL10n.tr("设备通行证已失效，请重新扫码配对", "Device pass expired. Please scan a new pairing QR code."))
                     self.endCurrentSession(statusText: nil)
                 } else {
                     self.showToast(msg)

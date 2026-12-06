@@ -10,21 +10,21 @@ const zh = {
   'Lost the connection to {name}. Trying again…': '与 {name} 的连接已断开，正在重试…',
   "Can't reach {name}": '无法连接 {name}',
   '{reason} Retrying…': '{reason} 正在重试…',
-  'Retrying. Make sure 澄镜 is running there and this device is on its network, a VPN into it, or the same Tailscale.': '正在重试。请确认对方的 澄镜 已启动，并通过同一网络、VPN 或同一个 Tailscale 网络访问。',
-  '澄镜 is restarting on {name}. Reconnecting…': '{name} 上的 澄镜 正在重启，正在重新连接…',
+  'Retrying. Make sure Verra is running there and this device is on its network, a VPN into it, or the same Tailscale.': '正在重试。请确认对方的澄镜已启动，并通过同一网络或 VPN 访问。',
+  'Verra is restarting on {name}. Reconnecting…': '{name} 上的澄镜正在重启，正在重新连接…',
   "{name} is restarting. This reconnects once it's back and someone is logged in.": '{name} 正在重启，登录后会自动重新连接。',
   'Not let in': '连接未获准',
   'Waiting to be let in': '正在等待对方批准',
   "The person at {name} didn't let you in.": '{name} 上的用户未批准连接。',
   'Confirm with your passkey…': '请使用通行密钥确认…',
-  'This link asks this device to save a passkey for 澄镜.': '此链接要求在本设备上为 澄镜 保存通行密钥。',
+  'This link asks this device to save a passkey for Verra.': '此链接要求在本设备上为澄镜保存通行密钥。',
   "You're in. This device has access until {time}.": '连接成功。本设备的访问权限有效至 {time}。',
   'Keyboard and mouse mode': '键鼠模式',
-  'Drag to move the pointer · tap to click · two fingers to scroll': '拖动移动指针 · 轻点单击 · 双指滚动',
+  'Drag to move the pointer | tap to click | two fingers to scroll': '拖动移动指针 | 轻点单击 | 双指滚动',
   'The picture is paused on this device.': '本设备的画面已暂停。',
   'the picture is paused here': '暂停本设备上的画面',
   'Show the screen': '显示远程画面',
-  '澄镜 controls': '澄镜 控制栏',
+  'Verra controls': '澄镜控制栏',
   'Machines and displays': '电脑与显示器',
   'Machines': '电脑',
   'Displays': '显示器',
@@ -112,7 +112,7 @@ const zh = {
   'connected': '已连接',
   'offline · wake': '离线 · 唤醒',
   'offline': '离线',
-  '澄镜 not running': '澄镜 未运行',
+  'Verra not running': '澄镜未运行',
   'Other': '其他',
   'Stats': '串流统计',
   'Send Ctrl+Alt+Del': '发送 Ctrl+Alt+Del',
@@ -120,14 +120,14 @@ const zh = {
   'Privacy screen': '隐私屏幕',
   'on': '已开启',
   'off': '已关闭',
-  'on · 4:2:2': '已开启 · 4:2:2',
+  'on (4:2:2)': '已开启 (4:2:2)',
   "Blanks the computer's own screen and ignores its keyboard and mouse while you're connected.": '连接期间关闭电脑本地画面，并暂停本地键鼠输入。',
-  'Restart 澄镜': '重启 澄镜',
+  'Restart Verra': '重启澄镜',
   'reconnects in seconds': '几秒后重新连接',
-  "Restart 澄镜 on this computer? You'll reconnect in a few seconds.": '重启这台电脑上的 澄镜？几秒后会重新连接。',
+  "Restart Verra on this computer? You'll reconnect in a few seconds.": '重启这台电脑上的澄镜？几秒后会重新连接。',
   'Restart computer': '重启电脑',
   'reconnects after login': '登录后重新连接',
-  "Restart this computer? Open apps are asked to quit. 澄镜 reconnects once it's back and someone is logged in.": '重启这台电脑？正在运行的应用将收到退出请求，登录后 澄镜 会重新连接。',
+  "Restart this computer? Open apps are asked to quit. Verra reconnects once it's back and someone is logged in.": '重启这台电脑？正在运行的应用将收到退出请求，登录后澄镜会重新连接。',
   'Console': '管理控制台',
   'links, people, settings': '管理链接、连接设备和设置',
   'Open': '打开',
@@ -153,8 +153,8 @@ const zh = {
   'agents, people asking to connect': '自动助手请求和连接申请',
   'Activity': '活动',
   'someone joined, updates': '新连接和更新',
-  'When an agent needs you, someone asks to connect, or a message comes, even with 澄镜 closed.': '自动助手问询、连接申请或新消息到来时发送通知，关闭 澄镜 后仍可接收。',
-  'When a message comes, even with 澄镜 closed.': '收到新消息时发送通知，关闭 澄镜 后仍可接收。',
+  'When an agent needs you, someone asks to connect, or a message comes, even with Verra closed.': '自动助手问询、连接申请或新消息到来时发送通知，关闭澄镜后仍可接收。',
+  'When a message comes, even with Verra closed.': '收到新消息时发送通知，关闭澄镜后仍可接收。',
   'Smooth motion': '流畅画面',
   'Keep screen awake': '保持屏幕唤醒',
   'while connected': '在连接期间',
@@ -169,9 +169,23 @@ const zh = {
   'offers to when you switch back': '切回 澄镜 时询问是否同步',
   'Pause while away': '离开时暂停',
   'screen locked or idle': '设备锁屏或闲置时',
-  'Install 澄镜': '安装 澄镜',
+  'Install Verra': '安装澄镜',
   'its own window and icon': '使用独立窗口和图标',
-  'Add 澄镜 to your Home Screen (Share › Add to Home Screen) for full screen and notifications.': '在 Safari 中选择「分享 → 添加到主屏幕」，即可全屏使用 澄镜 并接收通知。',
+  'Add Verra to your Home Screen (Share › Add to Home Screen) for full screen and notifications.': '在 Safari 中选择「分享 → 添加到主屏幕」，即可全屏使用澄镜并接收通知。',
+  'To get notifications, add Verra to your Home Screen (Share › Add to Home Screen), then open it from there.': '要接收通知，请先在 Safari 中选择「分享 → 添加到主屏幕」，再从主屏幕打开。',
+  'Pair this Mac': '配对这台 Mac',
+  'Open Verra from the Mac menu bar and create a pairing code. You can paste the pairing link or code below.': '在 Mac 菜单栏打开澄镜，创建配对码。可以粘贴配对链接或配对码。',
+  'Pairing link or code': '配对链接或配对码',
+  'Verra': '澄镜',
+  'Open Verra from the Mac menu bar to create a pairing code. Scan with your iPad or paste the full link below.': '在 Mac 菜单栏打开澄镜，创建配对码。用 iPad 扫码，或在下方粘贴完整链接。',
+  'Pairing link': '配对链接',
+  'Open Pairing': '打开配对',
+  'Please paste a full Verra pairing link from this relay.': '请粘贴来自当前信令服务的完整澄镜配对链接。',
+  'Verra remote controls': '澄镜远控工具',
+  'Verra - Pair iPad': '澄镜 - 配对 iPad',
+  'Unable to reach Verra signaling service': '无法连接澄镜信令服务',
+  'Unexpected response from Verra signaling service': '澄镜信令服务响应异常',
+  'This computer is offline, or remote access is turned off on it.': '这台电脑目前离线，或尚未开启外网连接。',
   'Chat': '聊天',
   'Messages go to the person at this computer and anyone else viewing.': '这台电脑上的用户和所有已连接的设备都能看到消息。',
   'Message': '消息',
@@ -180,17 +194,18 @@ const zh = {
 };
 
 const requested = new URLSearchParams(globalThis.location?.search).get('lang');
-const simplified = /^zh(?:-|$)/i.test(requested ?? 'zh-CN');
+const browserLang = globalThis.navigator?.language || 'en';
+export const isZh = /^zh(?:-|$)/i.test(requested ?? browserLang);
 
 export function t(text, values) {
-  const message = simplified && Object.hasOwn(zh, text) ? zh[text] : text;
+  const message = isZh && Object.hasOwn(zh, text) ? zh[text] : text;
   return values ? message.replace(/\{(\w+)\}/g, (_, name) => values[name]) : message;
 }
 
-// The initial document contains only 澄镜 UI. Translate it before menus or host data render.
+// The initial document contains only Verra UI. Translate it before menus or host data render.
 export function localizeDocument() {
-  if (!simplified) return;
-  document.documentElement.lang = 'zh-CN';
+  document.documentElement.lang = isZh ? 'zh-CN' : 'en';
+  if (!isZh) return;
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const node = walker.currentNode;

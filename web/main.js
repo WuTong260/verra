@@ -4,7 +4,7 @@
 import { Input, inputEvent } from './proto.js';
 import { attachInput } from './input.js';
 import { createUI, positionNames } from './ui.js';
-import { localizeDocument, t } from './i18n.js';
+import { isZh, localizeDocument, t } from './i18n.js';
 import { log, setLogSink } from './log.js';
 import { MAC_KEYCODES as K } from './keymap.js';
 import { hostIdFor, rtpPictureOverdue, rtpVideoStats, serveRtc } from './rtc.js';
@@ -98,8 +98,9 @@ if (remoteKey && location.pathname.startsWith('/app/')) {
 }
 // The relay has no account or computer directory. Offer pairing at its root.
 if (!remoteKey && location.pathname.startsWith('/app/')) {
-  document.title = '澄镜 · 配对 iPad';
+  document.title = t('Verra - Pair iPad');
   document.body.replaceChildren(document.getElementById('pair-welcome').content.cloneNode(true));
+  localizeDocument();
   const form = document.querySelector('form');
   form.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -112,7 +113,7 @@ if (!remoteKey && location.pathname.startsWith('/app/')) {
       }
       location.assign(link);
     } catch {
-      form.querySelector('[role="alert"]').textContent = '请粘贴来自当前信令服务的完整澄镜配对链接。';
+      form.querySelector('[role="alert"]').textContent = t('Please paste a full Verra pairing link from this relay.');
     }
   });
   await new Promise(() => {});
@@ -354,7 +355,7 @@ const STATS_KEY = 'glass.stats';
 let statsVisible = storage((s) => s.getItem(STATS_KEY)) === '1';
 hud.classList.toggle('hidden', !statsVisible);
 let tokenTried = Boolean(token);
-let restarting; // '澄镜' or 'computer' after a restart request, until it's back
+let restarting; // 'verra' or 'computer' after a restart request, until it's back
 const input = attachInput({
   screens,
   keySink,
@@ -466,7 +467,7 @@ const ui = createUI({
   onPrivacy: (on) => control({ t: 'privacy', on }),
   onSas: () => control({ t: 'sas' }),
   onRestart: (glass) => {
-    restarting = glass ? '澄镜' : 'computer';
+    restarting = glass ? 'verra' : 'computer';
     control({ t: 'restart', glass });
     log('info', `restart ${restarting}`);
     onConnectionStatus('restarting');
@@ -1104,7 +1105,7 @@ function onControl(msg) {
     case 'passkey':
       // A --passkey link: create one now, or prove this is the device that did.
       hostAnswered();
-      showStatus('connecting', 'Confirm with your passkey…', msg.mode === 'create' ? t('This link asks this device to save a passkey for 澄镜.') : machineName(currentHost));
+      showStatus('connecting', 'Confirm with your passkey…', msg.mode === 'create' ? t('This link asks this device to save a passkey for Verra.') : machineName(currentHost));
       answerPasskey(msg).then((answer) => {
         if (answer.mode === 'error') log('warn', `passkey: ${answer.error}`);
         else log('info', `passkey ${answer.mode} answered`);
@@ -1160,7 +1161,8 @@ function rememberRemote(name) {
 function applyBranding({ name, accent }) {
   if (name) brandNames[currentHost] = name;
   else delete brandNames[currentHost];
-  document.title = name ? `${name} · 澄镜` : '澄镜 · Verra';
+  const brand = isZh ? '澄镜' : 'Verra';
+  document.title = name ? `${name} - ${brand}` : (isZh ? '澄镜 (Verra)' : 'Verra');
   const root = document.documentElement.style;
   if (/^#[0-9a-f]{6}$/i.test(accent ?? '')) {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(accent.slice(i, i + 2), 16) / 255);
@@ -1211,7 +1213,7 @@ function onConnectionStatus(text) {
   const name = machineName(currentHost);
   // Restarting: the connection drops and retries for a while; that's expected.
   if (restarting && text !== 'connected' && !text.startsWith('waiting for access token')) {
-    showStatus('reconnecting', 'Restarting…', restarting === '澄镜' ? t('澄镜 is restarting on {name}. Reconnecting…', { name }) : t("{name} is restarting. This reconnects once it's back and someone is logged in.", { name }));
+    showStatus('reconnecting', 'Restarting…', restarting === 'verra' ? t('Verra is restarting on {name}. Reconnecting…', { name }) : t("{name} is restarting. This reconnects once it's back and someone is logged in.", { name }));
     return;
   }
   if (text === 'connected') showStatus('connecting', t('Connected to {name}', { name }), t('Waiting for the screen…'));
@@ -1221,7 +1223,7 @@ function onConnectionStatus(text) {
     const reason = text.replace(/^connection failed: /, '').replace(/, retrying…$/, '');
     showStatus('error', t("Can't reach {name}", { name }), t('{reason} Retrying…', { reason }));
   } else if (text.startsWith('connection failed'))
-    showStatus('error', t("Can't reach {name}", { name }), t('Retrying. Make sure 澄镜 is running there and this device is on its network, a VPN into it, or the same Tailscale.'));
+    showStatus('error', t("Can't reach {name}", { name }), t('Retrying. Make sure Verra is running there and this device is on its network, a VPN into it, or the same Tailscale.'));
   else if (text.startsWith('waiting for access token')) hideStatus();
   else if (text === 'not let in') showStatus('error', 'Not let in', deniedMsg ?? t("The person at {name} didn't let you in.", { name }));
 }
@@ -1487,7 +1489,7 @@ function offerUpdate({ current, version }) {
   if (updateOffered || guest) return;
   updateOffered = true;
   ui.toast({
-    text: `Update available: 澄镜 ${version} (you have ${current})`,
+    text: `Update available: Verra ${version} (you have ${current})`,
     icon: 'update',
     timeout: 0,
     action: {
@@ -1495,7 +1497,7 @@ function offerUpdate({ current, version }) {
       run: () => {
         control({ t: 'update' });
         log('info', 'update requested', { from: current, to: version });
-        ui.toast({ text: `Updating to ${version}… 澄镜 reconnects when it's done.`, timeout: 15_000 });
+        ui.toast({ text: `Updating to ${version}… Verra reconnects when it's done.`, timeout: 15_000 });
       },
     },
   });
@@ -1802,7 +1804,7 @@ function setMediaSession() {
   }
   ms.metadata = new MediaMetadata({
     title: machineName(currentHost),
-    artist: '澄镜',
+    artist: isZh ? '澄镜' : 'Verra',
     artwork: [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }],
   });
   ms.playbackState = audioOn ? 'playing' : 'paused';
@@ -1834,14 +1836,14 @@ if (navigator.locks && !displayParam) {
   const name = `glass-viewer:${remoteKey ?? homeHost}`;
   let waiting;
   const away = (title, text) => {
-    elsewhere = [title, '澄镜 is showing this computer in another tab of this browser.'];
+    elsewhere = [title, 'Verra is showing this computer in another tab of this browser.'];
     worker.postMessage({ type: 'suspend' });
     onConnectionStatus('elsewhere');
     waiting = ui.toast({ text, timeout: 0, action: { label: 'Use it here', run: () => hold(true) } });
   };
   const hold = (steal) =>
     navigator.locks.request(name, steal ? { steal: true } : { ifAvailable: true }, async (lock) => {
-      if (!lock) return away('Open in another tab', '澄镜 is open in another tab.');
+      if (!lock) return away('Open in another tab', 'Verra is open in another tab.');
       waiting?.dismiss();
       if (elsewhere) {
         elsewhere = undefined;
@@ -1850,7 +1852,7 @@ if (navigator.locks && !displayParam) {
       }
       await new Promise(() => {}); // held until the tab closes or another takes it
     }).catch((e) => {
-      if (e.name === 'AbortError') away('Moved to another tab', '澄镜 moved to another tab.');
+      if (e.name === 'AbortError') away('Moved to another tab', 'Verra moved to another tab.');
     });
   hold(false);
 }

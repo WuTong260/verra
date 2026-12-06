@@ -20,21 +20,21 @@
       "category": "utilities",
       "versions": [
         {
-          "version": "0.16.1",
-          "buildVersion": "2",
-          "date": "2026-12-06T01:45:06Z",
-          "localizedDescription": "澄镜 VerraPad v0.16.1：与 Mac 端 v0.16.1 同步更新（修复 macOS 26/27 关闭设置窗口崩溃弹窗，并更新中英双版文档与适配机型说明）。",
-          "downloadURL": "https://github.com/WuTong260/verra/releases/download/v0.16.1/VerraPad-0.16.1-unsigned.ipa",
-          "size": 6146996,
-          "sha256": "ea643feb514e8c8f7aa336b7a8f68ae0e354dbe6752df2fe6102464971dfa654",
+          "version": "0.17.0",
+          "buildVersion": "3",
+          "date": "2026-12-06T02:54:41Z",
+          "localizedDescription": "Verra (澄镜) v0.17.0: Full bilingual English & Simplified Chinese UI across iPad VerraPad, Mac Host, Setup Assistant, and Safari PWA (auto-follows iPadOS / macOS language).",
+          "downloadURL": "https://github.com/WuTong260/verra/releases/download/v0.17.0/VerraPad-0.17.0-unsigned.ipa",
+          "size": 6153643,
+          "sha256": "a109623e2b37d8e3535f5784942660d94a21e452f2426334899c3d6fd64aec9b",
           "minOSVersion": "17.0"
         }
       ],
       "appPermissions": {
         "entitlements": [],
         "privacy": {
-          "NSCameraUsageDescription": "用于扫描 Mac 端澄镜生成的配对二维码，不会保存任何影像。",
-          "NSLocalNetworkUsageDescription": "用于在局域网内与你的 Mac 端澄镜建立低延迟点对点加密连接。"
+          "NSCameraUsageDescription": "Used only to scan the pairing QR code shown by Verra on your Mac. No photos or videos are saved.",
+          "NSLocalNetworkUsageDescription": "Used to establish a low-latency encrypted peer-to-peer connection with Verra on your Mac over your local network."
         }
       }
     }

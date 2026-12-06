@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/social-preview.png" alt="Verra — Zero-Cost, Private Remote Desktop for iPad & Apple Silicon Mac" width="100%" />
+<img src="docs/assets/social-preview-en.png" alt="Verra — Free, Private Remote Desktop for iPad & Apple Silicon Mac" width="100%" />
 
 # Verra (澄镜)
 
@@ -18,8 +18,9 @@
 
 Every user deploys their own lightweight signaling channel on their own free Cloudflare account, while video, audio, and input travel directly peer-to-peer between your Mac and iPad. It coexists cleanly with your everyday VPN — **no VPS bill, no Tailscale required, and no $99 Apple Developer account needed**. A standalone native macOS **Setup Assistant** walks you through the entire setup in about 3 minutes.
 
-> [!NOTE]
-> The current Setup Assistant and in-app UI labels are in Simplified Chinese, while all setup flows, links, and options are documented in English below.
+> [!TIP]
+> **Full Bilingual UI (English & Simplified Chinese)**
+> Every part of Verra — Setup Assistant, macOS host menu bar & settings, native iPad `VerraPad`, Safari PWA, and one-line installer — automatically matches your macOS / iPadOS system language, with an instant `中文 / EN` toggle built into the Setup Assistant.
 
 > [!IMPORTANT]
 > **Network Note for Mainland China**
@@ -100,8 +101,8 @@ The script downloads the release bundle, unzips it, clears macOS quarantine flag
 
 ### Option 2: Manual Offline Release Bundle
 
-1. Download `Verra-Release-Bundle-0.16.1-arm64.zip` from [GitHub Releases](https://github.com/WuTong260/verra/releases) and unzip it.
-2. **Right-click → Open** on `澄镜安装助手.app` (required once on first launch for ad-hoc signed open-source apps).
+1. Download `Verra-Release-Bundle-0.17.0-arm64.zip` from [GitHub Releases](https://github.com/WuTong260/verra/releases) and unzip it.
+2. **Right-click → Open** on `Verra Setup Assistant.app` (required once on first launch for ad-hoc signed open-source apps).
 
 ---
 
@@ -109,11 +110,11 @@ The script downloads the release bundle, unzips it, clears macOS quarantine flag
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/assets/setup-assistant-welcome.png" alt="Verra Setup Assistant Welcome" /></td>
-    <td width="50%"><img src="docs/assets/setup-assistant-ipad.png" alt="Verra Setup Assistant iPad Route Picker" /></td>
+    <td width="50%"><img src="docs/assets/setup-assistant-welcome-en.png" alt="Verra Setup Assistant Welcome" /></td>
+    <td width="50%"><img src="docs/assets/setup-assistant-ipad-en.png" alt="Verra Setup Assistant iPad Route Picker" /></td>
   </tr>
   <tr>
-    <td align="center"><sub>Standalone native macOS wizard (~3 minutes, zero CLI fuss)</sub></td>
+    <td align="center"><sub>Standalone native macOS wizard (~3 minutes, live EN / 中文 switch)</sub></td>
     <td align="center"><sub>Pick 30-second Safari PWA or native true-fullscreen VerraPad</sub></td>
   </tr>
 </table>
@@ -156,7 +157,7 @@ You can keep **both routes installed at the same time** (use Route B daily for b
 Step 4 of the Setup Assistant provides **3 free installation methods**:
 
 1. **Method 1: Sideloadly (Recommended, No Xcode Needed)**
-   - Click export in the assistant to save `VerraPad-0.16.1-unsigned.ipa` to your Downloads folder.
+   - Click export in the assistant to save `VerraPad-0.17.0-unsigned.ipa` to your Downloads folder.
    - Connect your iPad via USB, drag the `.ipa` into free [Sideloadly](https://sideloadly.io), sign in with your own free Apple ID, check **Wi-Fi Refresh**, and click **Start**.
    - On your iPad, enable **Developer Mode** (*Settings → Privacy & Security → Developer Mode*) and trust your certificate (*Settings → General → VPN & Device Management*), then open Verra and scan the QR code.
 2. **Method 2: AltStore (App-Store Style Install & Wi-Fi Refresh)**
@@ -200,7 +201,7 @@ Open **System Settings → Privacy & Security** → **Screen & System Audio Reco
 ```text
 verra/
 ├── crates/verra-host/   # macOS Rust host (ScreenCaptureKit, HiDPI virtual display, hardware encoding, input)
-├── web/                 # Simplified Chinese Web / PWA client for iPad
+├── web/                 # Bilingual (EN / zh-CN) Web / PWA client for iPad & modern browsers
 ├── relay/               # Minimal Cloudflare Worker + Durable Object signaling relay (~285 lines)
 ├── ios/                 # Native iPadOS client VerraPad (SwiftUI + WebRTC) & Wi-Fi auto-renew scripts
 ├── assistant/           # Standalone native macOS Setup Assistant (Swift WKWebView + zero-dep Node backend)

@@ -1,18 +1,20 @@
 #!/bin/zsh
 set -euo pipefail
 
-# 编译极轻原生窗口外壳「澄镜安装助手.app」（仅约 150 KB，AppKit + WKWebView）
-# 采用匿名 ad-hoc 签名，绝不包含任何个人开发者证书或个人隐私标识。
+# Build the lightweight native WKWebView shell "Verra Setup Assistant.app" (~150 KB).
+# Uses macOS localized bundle display names (Verra Setup Assistant / 澄镜安装助手)
+# and anonymous ad-hoc signing with zero personal developer identity.
 
 SCRIPT_DIR="${0:A:h}"
 REPO_ROOT="${SCRIPT_DIR:h:h}"
 OUT_DIR="${VERRA_DIST_DIR:-${REPO_ROOT}/dist}"
-APP_BUNDLE="${OUT_DIR}/澄镜安装助手.app"
+APP_BUNDLE="${OUT_DIR}/Verra Setup Assistant.app"
 
 WORK_DIR=$(mktemp -d "/tmp/verra-assistant-app.XXXXXXXX")
 trap 'rm -rf "$WORK_DIR"' EXIT
 
-mkdir -p "${APP_BUNDLE}/Contents/MacOS" "${APP_BUNDLE}/Contents/Resources"
+rm -rf "$APP_BUNDLE" "${OUT_DIR}/澄镜安装助手.app"
+mkdir -p "${APP_BUNDLE}/Contents/MacOS" "${APP_BUNDLE}/Contents/Resources/en.lproj" "${APP_BUNDLE}/Contents/Resources/zh-Hans.lproj"
 
 # 1. Compile native Swift WKWebView shell
 MODULE_CACHE="${WORK_DIR}/module-cache"
@@ -26,8 +28,16 @@ swiftc -O \
   "${SCRIPT_DIR}/main.swift" \
   -o "${APP_BUNDLE}/Contents/MacOS/VerraSetupAssistant"
 
-# 2. Copy Info.plist
+# 2. Copy Info.plist and create en / zh-Hans display name localization
 cp "${SCRIPT_DIR}/Info.plist" "${APP_BUNDLE}/Contents/Info.plist"
+cat > "${APP_BUNDLE}/Contents/Resources/en.lproj/InfoPlist.strings" <<'STRINGS'
+"CFBundleDisplayName" = "Verra Setup Assistant";
+"CFBundleName" = "Verra Setup Assistant";
+STRINGS
+cat > "${APP_BUNDLE}/Contents/Resources/zh-Hans.lproj/InfoPlist.strings" <<'STRINGS'
+"CFBundleDisplayName" = "澄镜安装助手";
+"CFBundleName" = "澄镜安装助手";
+STRINGS
 
 # 3. Generate AppIcon.icns from Verra macOS RGBA icon
 SRC_PNG="${REPO_ROOT}/crates/verra-host/assets/icon.png"
@@ -49,5 +59,5 @@ fi
 /usr/bin/codesign --force --deep --sign - "$APP_BUNDLE" >/dev/null 2>&1
 
 BIN_SIZE=$(/usr/bin/stat -f%z "${APP_BUNDLE}/Contents/MacOS/VerraSetupAssistant")
-print ">>> 已编译独立原生窗口应用：${APP_BUNDLE}"
-print "    可执行文件大小：${BIN_SIZE} bytes"
+print ">>> Built native Setup Assistant app: ${APP_BUNDLE}"
+print "    Executable size: ${BIN_SIZE} bytes"

@@ -1,4 +1,8 @@
 const csrfToken = document.querySelector('meta[name="verra-token"]')?.getAttribute("content") || "";
+const APP_VERSION = "0.17.0";
+const i18n = window.VERRA_LANG_API;
+const tr = (...args) => i18n.tr(...args);
+
 let currentStep = 0;
 let ipadMode = "pwa";        // "pwa" | "native"
 let ipadStage = "choose";    // "choose" | "pwa" | "native"
@@ -38,7 +42,10 @@ async function copyText(text) {
 }
 
 async function api(method, url, body = null) {
-  const headers = { "X-Verra-Token": csrfToken };
+  const headers = {
+    "X-Verra-Token": csrfToken,
+    "X-Verra-Lang": i18n.get(),
+  };
   if (body !== null) headers["Content-Type"] = "application/json";
   const res = await fetch(url, {
     method,
@@ -47,7 +54,7 @@ async function api(method, url, body = null) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || `请求失败 (HTTP ${res.status})`);
+    throw new Error(data.error || tr("req_failed", res.status));
   }
   return data;
 }
@@ -73,7 +80,7 @@ function computeProgress(s) {
   const ipadReady = pairedCount > 0;
 
   // Strict sequential unlocking: step N unlocks only when all previous steps are done.
-  let maxUnlockedStep = 1; // Step 0 -> Step 1 always reachable once user starts
+  let maxUnlockedStep = 1;
   if (relayOk) maxUnlockedStep = 2;
   if (relayOk && macReady) maxUnlockedStep = 3;
   if (relayOk && macReady && ipadReady) maxUnlockedStep = 4;
@@ -89,7 +96,6 @@ function updateGatingAndBottomBar() {
   const gateHint = $("#gate-hint");
   const toastVisible = !$("#inline-toast").classList.contains("hidden");
 
-  // Lock/unlock sidebar steps strictly based on completed prerequisites
   $$(".nav-item").forEach((el) => {
     const step = Number(el.dataset.step);
     const locked = step > prog.maxUnlockedStep;
@@ -104,32 +110,32 @@ function updateGatingAndBottomBar() {
   let hintText = "";
 
   if (currentStep === 0) {
-    nextBtn.textContent = "开始配置";
+    nextBtn.textContent = tr("btn_start");
   } else if (currentStep === 1) {
-    nextBtn.textContent = "下一步：准备电脑";
+    nextBtn.textContent = tr("btn_next_mac");
     canProceed = prog.relayOk;
-    if (!canProceed) hintText = "请先完成上方「去 Cloudflare 登录并建好」";
+    if (!canProceed) hintText = tr("gate_relay");
   } else if (currentStep === 2) {
-    nextBtn.textContent = "启动并继续";
+    nextBtn.textContent = tr("btn_start_continue");
     canProceed = prog.macReady;
     if (!canProceed) {
       const missing = [];
-      if (!prog.macInstalled) missing.push("安装澄镜");
-      if (!prog.permScreen) missing.push("录屏权限");
-      if (!prog.permAccess) missing.push("辅助功能");
-      hintText = `还差 ${missing.length} 项：${missing.join("、")}`;
+      if (!prog.macInstalled) missing.push(tr("gate_mac_miss_install"));
+      if (!prog.permScreen) missing.push(tr("gate_mac_miss_screen"));
+      if (!prog.permAccess) missing.push(tr("gate_mac_miss_access"));
+      hintText = tr("gate_mac", missing);
     }
   } else if (currentStep === 3) {
     if (ipadStage === "choose") {
-      nextBtn.textContent = "下一步";
+      nextBtn.textContent = tr("btn_next");
       canProceed = true;
     } else {
-      nextBtn.textContent = "查看完成状态";
+      nextBtn.textContent = tr("btn_view_done");
       canProceed = prog.ipadReady;
-      if (!canProceed) hintText = "请先用 iPad 扫描二维码连入后继续";
+      if (!canProceed) hintText = tr("gate_ipad");
     }
   } else {
-    nextBtn.textContent = "完成并关闭";
+    nextBtn.textContent = tr("btn_finish_close");
     canProceed = true;
   }
 
@@ -185,14 +191,13 @@ function setTag(el, text, cls) {
 }
 
 function renderState(s) {
+  if (!s) return;
   latestState = s;
   const prog = computeProgress(s);
 
-  // Sandbox discreet toggle
   $("#sandbox-widget").classList.toggle("hidden", s.mode !== "sandbox");
-  $("#version-note").textContent = s.mode === "sandbox" ? "v0.16.1 (演示)" : "v0.16.1";
+  $("#version-note").textContent = s.mode === "sandbox" ? tr("ver_sandbox", APP_VERSION) : `v${APP_VERSION}`;
 
-  // Step badges
   setNavDone(0, currentStep > 0 || prog.relayOk);
   setNavDone(1, prog.relayOk);
   setNavDone(2, prog.macReady);
@@ -200,9 +205,13 @@ function renderState(s) {
   setNavDone(4, prog.relayOk && prog.macReady && prog.ipadReady);
 
   // Step 1: Relay
-  setTag($("#relay-pill"), prog.relayOk ? "✓ 已建好" : "待完成", prog.relayOk ? "tag-ok" : "tag-wait");
+  setTag($("#relay-pill"), prog.relayOk ? tr("tag_done_relay") : tr("tag_wait"), prog.relayOk ? "tag-ok" : "tag-wait");
   $("#btn-deploy-cf").disabled = Boolean(s.task.running);
-  $("#btn-deploy-cf").textContent = s.task.running ? "正在自动配置…" : prog.relayOk ? "重新配置" : "去 Cloudflare 登录并建好";
+  $("#btn-deploy-cf").textContent = s.task.running
+    ? tr("s1_deploy_running")
+    : prog.relayOk
+      ? tr("s1_deploy_redeploy")
+      : tr("s1_deploy_btn");
 
   if (s.task.oauthUrl) {
     $("#cf-oauth-row").classList.remove("hidden");
@@ -220,14 +229,18 @@ function renderState(s) {
 
   if (s.task.logs && s.task.logs.length > 0) {
     $("#deploy-status-line").classList.remove("hidden");
-    $("#deploy-status-text").textContent = s.task.message || "已记录操作日志";
+    $("#deploy-status-text").textContent = s.task.message || tr("log_recorded");
     $("#deploy-logs-pre").textContent = s.task.logs.join("\n");
   } else {
     $("#deploy-status-line").classList.add("hidden");
   }
 
   // Step 2: Mac App & Permissions
-  setTag($("#mac-pill"), prog.macReady ? "✓ 全部完成" : `已完成 ${prog.macDoneCount}/3`, prog.macReady ? "tag-ok" : "tag-wait");
+  setTag(
+    $("#mac-pill"),
+    prog.macReady ? tr("tag_mac_all_done") : tr("tag_mac_progress", prog.macDoneCount),
+    prog.macReady ? "tag-ok" : "tag-wait"
+  );
   $("#st-mac-inst").classList.toggle("hidden", !prog.macInstalled);
   $("#btn-install-mac").classList.toggle("hidden", prog.macInstalled);
 
@@ -238,7 +251,7 @@ function renderState(s) {
   $("#btn-perm-access").classList.toggle("hidden", prog.permAccess);
 
   // Step 3: iPad Pairing
-  const pairLabel = prog.ipadReady ? `✓ 已连上 ${prog.pairedCount} 台 iPad` : "等待 iPad 扫码";
+  const pairLabel = prog.ipadReady ? tr("tag_pair_done", prog.pairedCount) : tr("tag_pair_wait");
   const pairCls = prog.ipadReady ? "tag-ok" : "tag-wait";
   setTag($("#pwa-pair-tag"), pairLabel, pairCls);
   setTag($("#native-pair-tag"), pairLabel, pairCls);
@@ -250,9 +263,13 @@ function renderState(s) {
   }
 
   if (s.ipad.exportedIpaPath) {
-    $("#ipa-note").textContent = `已导出至：${s.ipad.exportedIpaPath}`;
+    $("#ipa-note").textContent = tr("ipa_exported", s.ipad.exportedIpaPath);
   }
-  setTag($("#autorenew-tag"), s.ipad.autorenewConfigured ? "✓ 已开启续期" : "未开启续期", s.ipad.autorenewConfigured ? "tag-ok" : "tag-wait");
+  setTag(
+    $("#autorenew-tag"),
+    s.ipad.autorenewConfigured ? tr("tag_autorenew_on") : tr("tag_autorenew_off"),
+    s.ipad.autorenewConfigured ? "tag-ok" : "tag-wait"
+  );
 
   // Xcode one-click install task status
   const xcLine = $("#xcode-status-line");
@@ -260,20 +277,21 @@ function renderState(s) {
   if (s.task && s.task.kind === "xcode_install") {
     xcLine.classList.remove("hidden");
     $("#xcode-status-text").textContent = s.task.message || "";
-    $("#deploy-logs-pre").textContent = (s.task.logs || []).join("\n") || "暂无日志";
+    $("#deploy-logs-pre").textContent = (s.task.logs || []).join("\n") || tr("log_empty");
     xcBtn.disabled = Boolean(s.task.running);
-    xcBtn.textContent = s.task.running ? "正在签装到 iPad…" : "一键导入、签装并开启自动续期";
+    xcBtn.textContent = s.task.running ? tr("s3_xc_installing") : tr("s3_xc_install");
     if (s.task.status !== lastXcodeTaskStatus) {
       if (s.task.status === "success") {
-        showToast("已签装到 iPad 并开启每 3.5 天自动续期！");
+        showToast(tr("toast_xcode_done"));
         refreshXcodeStatus(false);
       } else if (s.task.status === "error") {
-        showToast(s.task.message || "Xcode 签装失败", true);
+        showToast(s.task.message || tr("toast_xcode_fail"), true);
       }
       lastXcodeTaskStatus = s.task.status;
     }
   } else if (xcBtn) {
     xcBtn.disabled = Boolean(s.task && s.task.running);
+    xcBtn.textContent = tr("s3_xc_install");
   }
   if (s.assets.altStoreSource) {
     $("#altstore-pre").textContent = JSON.stringify(s.assets.altStoreSource, null, 2);
@@ -281,9 +299,9 @@ function renderState(s) {
 
   // Step 4: Done & Devices
   const summaryRows = [
-    { k: "专属连接通道", v: s.relay.url || "尚未完成", ok: prog.relayOk },
-    { k: "Mac 电脑状态", v: prog.macReady ? "已上线，随时可连" : "还有开关未打开", ok: prog.macReady },
-    { k: "无线自动续期", v: s.ipad.autorenewConfigured ? "已开启（每 3.5 天自动续期）" : "未开启（Safari 放桌面无需此项）", ok: s.ipad.autorenewConfigured },
+    { k: tr("sum_relay_k"), v: s.relay.url || tr("sum_relay_wait"), ok: prog.relayOk },
+    { k: tr("sum_mac_k"), v: prog.macReady ? tr("sum_mac_ok") : tr("sum_mac_wait"), ok: prog.macReady },
+    { k: tr("sum_renew_k"), v: s.ipad.autorenewConfigured ? tr("sum_renew_ok") : tr("sum_renew_off"), ok: s.ipad.autorenewConfigured },
   ];
   $("#done-summary").innerHTML = summaryRows
     .map(
@@ -296,7 +314,7 @@ function renderState(s) {
 
   const devList = $("#devices-list");
   if (prog.pairedCount === 0) {
-    devList.innerHTML = `<div class="group-row"><span class="sub-note" style="margin:0">暂无已配对设备。</span></div>`;
+    devList.innerHTML = `<div class="group-row"><span class="sub-note" style="margin:0">${tr("no_devices")}</span></div>`;
   } else {
     devList.innerHTML = s.pairing.devices
       .map((d) => {
@@ -304,13 +322,12 @@ function renderState(s) {
         const label = d.label || d.name || `iPad (${id})`;
         return `<div class="group-row">
           <div><span class="group-title">${label}</span> <code style="margin-left:6px">${id}</code></div>
-          <button class="btn-danger-ghost" data-revoke="${id}">移除</button>
+          <button class="btn-danger-ghost" data-revoke="${id}">${tr("btn_revoke")}</button>
         </div>`;
       })
       .join("");
   }
 
-  // If reset pushed maxUnlockedStep below currentStep, return to valid step cleanly
   if (currentStep > prog.maxUnlockedStep) {
     goStep(prog.maxUnlockedStep);
   } else {
@@ -333,15 +350,25 @@ async function generateQr(silent = false) {
     lastPairingUrl = res.url;
     $("#qr-box-pwa").innerHTML = res.qrSvg;
     $("#qr-box-native").innerHTML = res.qrSvg;
-    if (!silent) showToast("二维码已刷新");
+    if (!silent) showToast(tr("toast_qr_refreshed"));
   } catch (err) {
-    const safeMsg = String(err.message || "生成失败").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const safeMsg = String(err.message || tr("toast_qr_fail")).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const msg = `<span class="qr-err">${safeMsg}</span>`;
     $("#qr-box-pwa").innerHTML = msg;
     $("#qr-box-native").innerHTML = msg;
     if (!silent) showToast(err.message, true);
   }
 }
+
+// Language switch buttons
+$$("[data-set-lang]").forEach((btn) => {
+  btn.addEventListener("click", () => i18n.set(btn.dataset.setLang, true));
+});
+window.__verraOnLangChanged = () => {
+  if (latestState) renderState(latestState);
+  else updateGatingAndBottomBar();
+  if (xcodeInspectLoaded) refreshXcodeStatus(false);
+};
 
 // Sidebar navigation
 $$(".nav-item").forEach((el) => {
@@ -384,7 +411,7 @@ $("#btn-next").addEventListener("click", async () => {
       window.webkit.messageHandlers.verraClose.postMessage("close");
     } else {
       window.close();
-      showToast("可以关闭此窗口了");
+      showToast(tr("toast_close_win"));
     }
   }
 });
@@ -410,7 +437,7 @@ $$("[data-open]").forEach((el) => {
   el.addEventListener("click", async () => {
     try {
       await api("POST", "/api/open-settings", { target: el.dataset.open });
-      showToast("已为你打开对应页面");
+      showToast(tr("toast_opened"));
     } catch (err) {
       showToast(err.message, true);
     }
@@ -433,7 +460,7 @@ $$("[data-sim]").forEach((el) => {
         currentStep = 0;
       }
       await refreshState();
-      showToast(`已执行：${el.textContent}`);
+      showToast(tr("toast_sim_done", el.textContent));
     } catch (err) {
       showToast(err.message, true);
     }
@@ -446,7 +473,7 @@ $("#btn-deploy-cf").addEventListener("click", async () => {
   $("#btn-deploy-cf").disabled = true;
   try {
     await api("POST", "/api/cloudflare/deploy", { workerName });
-    showToast("专属通道已建好，可以进入下一步！");
+    showToast(tr("toast_cf_done"));
   } catch (err) {
     showToast(err.message, true);
   } finally {
@@ -456,11 +483,11 @@ $("#btn-deploy-cf").addEventListener("click", async () => {
 
 $("#btn-save-domain").addEventListener("click", async () => {
   const url = $("#custom-domain-input").value.trim();
-  if (!url) return showToast("请输入完整的 https:// 域名", true);
+  if (!url) return showToast(tr("toast_domain_need"), true);
   try {
     await api("POST", "/api/cloudflare/custom-domain", { url });
     closeAllModals();
-    showToast("自定义域名验证通过，可以进入下一步！");
+    showToast(tr("toast_domain_ok"));
     await refreshState();
   } catch (err) {
     showToast(err.message, true);
@@ -471,7 +498,7 @@ $("#btn-save-domain").addEventListener("click", async () => {
 $("#btn-install-mac").addEventListener("click", async () => {
   try {
     await api("POST", "/api/install-mac", {});
-    showToast("澄镜主程序已装好");
+    showToast(tr("toast_mac_installed"));
     await refreshState();
   } catch (err) {
     showToast(err.message, true);
@@ -501,41 +528,41 @@ async function refreshXcodeStatus(showNotice = false) {
   const pIpad = $("#xc-ipad");
   if (!pXcode) return;
   pXcode.className = "xc-pill xc-wait";
-  pXcode.textContent = "Xcode 检测中…";
+  pXcode.textContent = tr("xc_check_xcode");
   pAcct.className = "xc-pill xc-wait";
-  pAcct.textContent = "Apple ID 检测中…";
+  pAcct.textContent = tr("xc_check_account");
   pIpad.className = "xc-pill xc-wait";
-  pIpad.textContent = "iPad 检测中…";
+  pIpad.textContent = tr("xc_check_ipad");
   try {
     const info = await api("GET", "/api/ipad/xcode-status");
     xcodeInspectLoaded = true;
     pXcode.className = `xc-pill ${info.xcodeInstalled ? "xc-ok" : "xc-warn"}`;
-    pXcode.textContent = info.xcodeInstalled ? "✓ Xcode 已装" : "⚠ 需先装 Xcode";
+    pXcode.textContent = info.xcodeInstalled ? tr("xc_ok_xcode") : tr("xc_warn_xcode");
 
     const hasTeam = Array.isArray(info.teams) && info.teams.length > 0;
     pAcct.className = `xc-pill ${hasTeam ? "xc-ok" : "xc-warn"}`;
     pAcct.textContent = hasTeam
-      ? "✓ Apple ID 已就绪"
+      ? tr("xc_ok_acct")
       : info.accountSignedIn
-        ? "⚠ 需点手动打开同步团队"
-        : "⚠ 需在 Xcode 登录 Apple ID";
+        ? tr("xc_warn_acct_sync")
+        : tr("xc_warn_acct_login");
 
     const reach = Array.isArray(info.reachableIpads) ? info.reachableIpads : [];
     const allIpads = Array.isArray(info.ipads) ? info.ipads : [];
     if (reach.length > 0) {
       pIpad.className = "xc-pill xc-ok";
-      pIpad.textContent = `✓ 已连上 ${reach[0].name}`;
+      pIpad.textContent = tr("xc_ok_ipad", reach[0].name);
     } else if (allIpads.length > 0) {
       pIpad.className = "xc-pill xc-warn";
-      pIpad.textContent = `⚠ ${allIpads[0].name} 离线（请插线或解锁）`;
+      pIpad.textContent = tr("xc_warn_ipad_off", allIpads[0].name);
     } else {
       pIpad.className = "xc-pill xc-warn";
-      pIpad.textContent = "⚠ 未发现 iPad（请插线点信任）";
+      pIpad.textContent = tr("xc_warn_ipad_none");
     }
-    if (showNotice) showToast("已更新 Xcode 与 iPad 状态");
+    if (showNotice) showToast(tr("toast_xcode_updated"));
   } catch (err) {
     pXcode.className = "xc-pill xc-warn";
-    pXcode.textContent = "检测失败，请重试";
+    pXcode.textContent = tr("xc_check_fail");
     if (showNotice) showToast(err.message, true);
   }
 }
@@ -558,9 +585,9 @@ $$("[data-action='copy-qr']").forEach((el) => {
     if (!lastPairingUrl) return;
     try {
       await copyText(lastPairingUrl);
-      showToast("配对链接已复制");
+      showToast(tr("toast_qr_copied"));
     } catch {
-      showToast("复制失败，请直接扫码", true);
+      showToast(tr("toast_copy_fail_qr"), true);
     }
   });
 });
@@ -568,7 +595,7 @@ $$("[data-action='copy-qr']").forEach((el) => {
 $("#btn-export-ipa").addEventListener("click", async () => {
   try {
     await api("POST", "/api/ipad/reveal-ipa", {});
-    showToast("已导出安装包到「下载」文件夹");
+    showToast(tr("toast_ipa_exported"));
     await refreshState();
   } catch (err) {
     showToast(err.message, true);
@@ -579,7 +606,7 @@ $("#btn-xcode-install").addEventListener("click", async () => {
   try {
     lastXcodeTaskStatus = "running";
     await api("POST", "/api/ipad/xcode-install", {});
-    showToast("开始导入并签装，请保持 iPad 连接…");
+    showToast(tr("toast_xcode_started"));
     await refreshState();
   } catch (err) {
     showToast(err.message, true);
@@ -591,7 +618,7 @@ $("#btn-xcode-refresh").addEventListener("click", () => refreshXcodeStatus(true)
 $("#btn-xcode-open").addEventListener("click", async () => {
   try {
     await api("POST", "/api/ipad/xcode-open", {});
-    showToast("已导入干净工程并在 Xcode 中打开");
+    showToast(tr("toast_xcode_opened"));
   } catch (err) {
     showToast(err.message, true);
   }
@@ -603,18 +630,18 @@ const ALTSTORE_SOURCE_URL =
 $("#btn-copy-altstore-url").addEventListener("click", async () => {
   try {
     await copyText(ALTSTORE_SOURCE_URL);
-    showToast("AltStore 订阅源链接已复制，可直接贴入 AltStore");
+    showToast(tr("toast_alt_url_copied"));
   } catch {
-    showToast("复制失败", true);
+    showToast(tr("toast_copy_fail"), true);
   }
 });
 
 $("#btn-copy-altstore").addEventListener("click", async () => {
   try {
     await copyText($("#altstore-pre").textContent || "");
-    showToast("订阅源内容已复制");
+    showToast(tr("toast_alt_json_copied"));
   } catch {
-    showToast("复制失败", true);
+    showToast(tr("toast_copy_fail"), true);
   }
 });
 
@@ -624,7 +651,7 @@ $("#devices-list").addEventListener("click", async (ev) => {
   if (!btn) return;
   try {
     await api("POST", "/api/pairing/revoke", { id: btn.dataset.revoke });
-    showToast("已移除该设备");
+    showToast(tr("toast_revoked"));
     await refreshState();
   } catch (err) {
     showToast(err.message, true);
@@ -634,13 +661,14 @@ $("#devices-list").addEventListener("click", async (ev) => {
 $("#btn-clean-cache").addEventListener("click", async () => {
   try {
     await api("POST", "/api/cleanup-cache", {});
-    showToast("临时文件已清理");
+    showToast(tr("toast_cleaned"));
   } catch (err) {
     showToast(err.message, true);
   }
 });
 
 // Init
+i18n.apply();
 goStep(0);
 refreshState();
 setInterval(refreshState, 2000);

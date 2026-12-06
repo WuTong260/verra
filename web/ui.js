@@ -351,7 +351,7 @@ export function createUI({ onOpenMachines, onSelectMachine, onWakeMachine = () =
     }
     // An offline machine whose network address 澄镜 has seen can be woken up (Wake-on-LAN).
     const wakeable = (m) => !m.online && m.macs?.length > 0;
-    const status = (m) => (m.id === current ? t('connected') : wakeable(m) ? t('offline · wake') : !m.online ? t('offline') : !m.glass ? t('澄镜 not running') : m.os);
+    const status = (m) => (m.id === current ? t('connected') : wakeable(m) ? t('offline · wake') : !m.online ? t('offline') : !m.glass ? t('Verra not running') : m.os);
     const items = machines.map((m) => {
       const item = menuItem(m.name, status(m), {
         checked: m.id === current,
@@ -543,8 +543,8 @@ export function createUI({ onOpenMachines, onSelectMachine, onWakeMachine = () =
         },
       });
     items.push(
-      restart('Restart 澄镜', 'reconnects in seconds', true, "Restart 澄镜 on this computer? You'll reconnect in a few seconds."),
-      restart('Restart computer', 'reconnects after login', false, "Restart this computer? Open apps are asked to quit. 澄镜 reconnects once it's back and someone is logged in."),
+      restart('Restart Verra', 'reconnects in seconds', true, "Restart Verra on this computer? You'll reconnect in a few seconds."),
+      restart('Restart computer', 'reconnects after login', false, "Restart this computer? Open apps are asked to quit. Verra reconnects once it's back and someone is logged in."),
     );
     if (consoleUrl) {
       items.push(

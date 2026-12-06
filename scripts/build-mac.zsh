@@ -37,21 +37,37 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
   <key>CFBundleName</key><string>Verra</string>
-  <key>CFBundleDisplayName</key><string>澄镜</string>
+  <key>CFBundleDisplayName</key><string>Verra</string>
   <key>CFBundleIdentifier</key><string>com.verra.mac</string>
   <key>CFBundleExecutable</key><string>verra-host</string>
   <key>CFBundleIconFile</key><string>Verra</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$version</string>
-  <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>en</string>
+    <string>zh-Hans</string>
+  </array>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSLocalNetworkUsageDescription</key><string>澄镜可选择在局域网或私有网络内连接。</string>
+  <key>NSLocalNetworkUsageDescription</key><string>Verra can optionally connect over your local or private network.</string>
 </dict>
 </plist>
 PLIST
+mkdir -p "$resources/en.lproj" "$resources/zh-Hans.lproj"
+cat > "$resources/en.lproj/InfoPlist.strings" <<'STRINGS'
+"CFBundleDisplayName" = "Verra";
+"CFBundleName" = "Verra";
+"NSLocalNetworkUsageDescription" = "Verra can optionally connect over your local or private network.";
+STRINGS
+cat > "$resources/zh-Hans.lproj/InfoPlist.strings" <<'STRINGS'
+"CFBundleDisplayName" = "澄镜";
+"CFBundleName" = "澄镜";
+"NSLocalNetworkUsageDescription" = "澄镜可选择在局域网或私有网络内连接。";
+STRINGS
 plutil -lint "$app/Contents/Info.plist"
 sign_options=()
 if [[ "$identity" == 'Developer ID Application:'* ]]; then

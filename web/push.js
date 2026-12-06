@@ -2,6 +2,8 @@
 // subscription to the host over the signed-in session, keep the badge in step.
 // iPhone and iPad allow this only once 澄镜 is on the Home Screen.
 
+import { t } from './i18n.js';
+
 const KINDS_KEY = 'glass.notify';
 
 function storage(fn) {
@@ -97,7 +99,7 @@ export function createPush({ control, log, toast, url, actions = true }) {
     /** Must run inside a tap or click (the permission prompt). */
     async enable() {
       if (this.state === 'install') {
-        toast({ text: 'To get notifications, add 澄镜 to your Home Screen (Share › Add to Home Screen), then open it from there.', timeout: 9000 });
+        toast({ text: t('To get notifications, add Verra to your Home Screen (Share › Add to Home Screen), then open it from there.'), timeout: 9000 });
         return;
       }
       try {

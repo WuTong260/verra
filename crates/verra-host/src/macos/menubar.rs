@@ -14,6 +14,7 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSString, ns_string};
 
+use crate::i18n::{is_zh, tr};
 use crate::viewers::{self, Viewer};
 
 define_class!(
@@ -163,9 +164,10 @@ fn refresh(list: &[Viewer], state: &State) {
             } else {
                 ns_string!("display")
             };
+            let app_label = if is_zh() { ns_string!("澄镜") } else { ns_string!("Verra") };
             let image = NSImage::imageWithSystemSymbolName_accessibilityDescription(
                 symbol,
-                Some(ns_string!("澄镜")),
+                Some(app_label),
             );
             if let Some(image) = &image {
                 image.setTemplate(true);
@@ -178,11 +180,17 @@ fn refresh(list: &[Viewer], state: &State) {
             };
             button.setTitle(&NSString::from_str(&title));
             let tip = if viewing {
-                format!("澄镜 · {} 台设备已连接", list.len())
+                if is_zh() {
+                    format!("澄镜 - {} 台设备已连接", list.len())
+                } else if list.len() == 1 {
+                    "Verra - 1 device connected".to_string()
+                } else {
+                    format!("Verra - {} devices connected", list.len())
+                }
             } else if state.missing_permission() {
-                "澄镜 · 需要系统授权".to_string()
+                tr("澄镜 - 需要系统授权", "Verra - Permissions needed").to_string()
             } else {
-                "澄镜 · 无远控会话".to_string()
+                tr("澄镜 - 无远控会话", "Verra - No active sessions").to_string()
             };
             button.setToolTip(Some(&NSString::from_str(&tip)));
         }
@@ -203,35 +211,46 @@ fn menu(
         item.setEnabled(false);
         item
     };
-    menu.addItem(&label(&format!("澄镜 · Verra {}", crate::update::CURRENT)));
-    menu.addItem(&item(mtm, "打开澄镜…", Some(sel!(openApp:)), target));
+    menu.addItem(&label(&if is_zh() {
+        format!("澄镜 (Verra) {}", crate::update::CURRENT)
+    } else {
+        format!("Verra {}", crate::update::CURRENT)
+    }));
+    menu.addItem(&item(mtm, tr("打开澄镜…", "Open Verra…"), Some(sel!(openApp:)), target));
     menu.addItem(&NSMenuItem::separatorItem(mtm));
     if !state.screen_recording {
-        menu.addItem(&item(mtm, "授予录屏权限…", Some(sel!(fixScreenRecording:)), target));
+        menu.addItem(&item(mtm, tr("授予录屏权限…", "Grant Screen Recording…"), Some(sel!(fixScreenRecording:)), target));
     }
     if !state.accessibility {
-        menu.addItem(&item(mtm, "授予辅助功能权限…", Some(sel!(fixAccessibility:)), target));
+        menu.addItem(&item(mtm, tr("授予辅助功能权限…", "Grant Accessibility…"), Some(sel!(fixAccessibility:)), target));
     }
     let remote = match state.remote {
-        "ready" => "信令已连接",
-        "connecting" => "正在连接信令",
-        _ => "外网连接已关闭",
+        "ready" => tr("信令已连接", "Signaling connected"),
+        "connecting" => tr("正在连接信令", "Connecting to signaling…"),
+        _ => tr("外网连接已关闭", "Remote access is off"),
     };
     menu.addItem(&label(remote));
     if list.is_empty() {
-        menu.addItem(&label("没有远控会话"));
+        menu.addItem(&label(tr("没有远控会话", "No active sessions")));
     } else {
-        menu.addItem(&label(&format!("在线设备 · {}", list.len())));
+        menu.addItem(&label(&if is_zh() {
+            format!("在线设备 ({})", list.len())
+        } else {
+            format!("Connected ({})", list.len())
+        }));
         for viewer in list {
-            let row = item(
-                mtm, &format!("断开 {}", viewer.describe()), Some(sel!(disconnectViewer:)), target,
-            );
+            let row_title = if is_zh() {
+                format!("断开 {}", viewer.describe())
+            } else {
+                format!("Disconnect {}", viewer.describe())
+            };
+            let row = item(mtm, &row_title, Some(sel!(disconnectViewer:)), target);
             row.setTag(viewer.id as isize);
             menu.addItem(&row);
         }
     }
     menu.addItem(&NSMenuItem::separatorItem(mtm));
-    menu.addItem(&item(mtm, "退出澄镜", Some(sel!(quitGlass:)), target));
+    menu.addItem(&item(mtm, tr("退出澄镜", "Quit Verra"), Some(sel!(quitGlass:)), target));
     menu
 }
 

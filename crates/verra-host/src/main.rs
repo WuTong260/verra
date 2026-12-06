@@ -27,6 +27,7 @@ mod grants;
 #[cfg(target_os = "linux")]
 mod h264_vui;
 mod gamepad;
+mod i18n;
 mod ipc;
 mod keys;
 mod ldap;

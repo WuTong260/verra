@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "澄镜 Verra",
-  "short_name": "澄镜",
-  "description": "在 iPad 上远程操作你的 Mac。",
+  "name": "Verra (澄镜)",
+  "short_name": "Verra",
+  "description": "Control your Apple Silicon Mac from iPad.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

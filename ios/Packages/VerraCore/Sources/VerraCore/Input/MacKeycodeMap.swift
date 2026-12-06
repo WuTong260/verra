@@ -111,18 +111,20 @@ public struct MacShortcut: Identifiable, Equatable, Sendable {
         self.keycodes = keycodes
     }
 
-    public static let presets: [MacShortcut] = [
-        MacShortcut(id: "esc", title: "Esc", badge: "Esc", keycodes: [MacKeycode.escape]),
-        MacShortcut(id: "copy", title: "复制", badge: "⌘C", keycodes: [MacKeycode.command, MacKeycode.c]),
-        MacShortcut(id: "paste", title: "粘贴", badge: "⌘V", keycodes: [MacKeycode.command, MacKeycode.v]),
-        MacShortcut(id: "undo", title: "撤销", badge: "⌘Z", keycodes: [MacKeycode.command, MacKeycode.z]),
-        MacShortcut(id: "appSwitch", title: "切换应用", badge: "⌘Tab", keycodes: [MacKeycode.command, MacKeycode.tab]),
-        MacShortcut(id: "spotlight", title: "聚焦搜索", badge: "⌘Space", keycodes: [MacKeycode.command, MacKeycode.space]),
-        MacShortcut(id: "missionControl", title: "调度中心", badge: "⌃↑", keycodes: [MacKeycode.control, MacKeycode.upArrow]),
-        MacShortcut(id: "closeWindow", title: "关闭窗口", badge: "⌘W", keycodes: [MacKeycode.command, MacKeycode.w]),
-        MacShortcut(id: "enter", title: "回车", badge: "↵", keycodes: [MacKeycode.returnKey]),
-        MacShortcut(id: "backspace", title: "退格", badge: "⌫", keycodes: [MacKeycode.delete]),
-    ]
+    public static var presets: [MacShortcut] {
+        [
+            MacShortcut(id: "esc", title: "Esc", badge: "Esc", keycodes: [MacKeycode.escape]),
+            MacShortcut(id: "copy", title: VerraL10n.tr("复制", "Copy"), badge: "⌘C", keycodes: [MacKeycode.command, MacKeycode.c]),
+            MacShortcut(id: "paste", title: VerraL10n.tr("粘贴", "Paste"), badge: "⌘V", keycodes: [MacKeycode.command, MacKeycode.v]),
+            MacShortcut(id: "undo", title: VerraL10n.tr("撤销", "Undo"), badge: "⌘Z", keycodes: [MacKeycode.command, MacKeycode.z]),
+            MacShortcut(id: "appSwitch", title: VerraL10n.tr("切换应用", "Switch App"), badge: "⌘Tab", keycodes: [MacKeycode.command, MacKeycode.tab]),
+            MacShortcut(id: "spotlight", title: VerraL10n.tr("聚焦搜索", "Spotlight"), badge: "⌘Space", keycodes: [MacKeycode.command, MacKeycode.space]),
+            MacShortcut(id: "missionControl", title: VerraL10n.tr("调度中心", "Mission Control"), badge: "⌃↑", keycodes: [MacKeycode.control, MacKeycode.upArrow]),
+            MacShortcut(id: "closeWindow", title: VerraL10n.tr("关闭窗口", "Close Window"), badge: "⌘W", keycodes: [MacKeycode.command, MacKeycode.w]),
+            MacShortcut(id: "enter", title: VerraL10n.tr("回车", "Return"), badge: "↵", keycodes: [MacKeycode.returnKey]),
+            MacShortcut(id: "backspace", title: VerraL10n.tr("退格", "Delete"), badge: "⌫", keycodes: [MacKeycode.delete]),
+        ]
+    }
 
     /// Generates press-then-release sequence for `keycodes`.
     public func inputEvents() -> [InputEvent] {
