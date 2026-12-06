@@ -7,7 +7,7 @@ set -euo pipefail
 # 可通过环境变量覆盖来源（便于私有镜像或本地验证）：
 #   VERRA_BUNDLE_URL="https://..." VERRA_ASSISTANT_ARGS="--sandbox /tmp/demo" zsh install.zsh
 
-VERSION="${VERRA_VERSION:-0.16.0}"
+VERSION="${VERRA_VERSION:-0.16.1}"
 REPO="${VERRA_GITHUB_REPO:-WuTong260/verra}"
 BUNDLE_NAME="Verra-Release-Bundle-${VERSION}-arm64.zip"
 BUNDLE_URL="${VERRA_BUNDLE_URL:-https://github.com/${REPO}/releases/download/v${VERSION}/${BUNDLE_NAME}}"

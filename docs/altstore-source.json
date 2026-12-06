@@ -20,13 +20,13 @@
       "category": "utilities",
       "versions": [
         {
-          "version": "0.16.0",
-          "buildVersion": "1",
-          "date": "2026-12-03T14:13:09Z",
-          "localizedDescription": "澄镜 VerraPad 首个公开发行版：100% 无状态栏 2× Retina 真全屏、Apple Pencil Pro 悬停/压感/倾角/旋转角、软键盘中文直通、Keychain 免扫码重连。",
-          "downloadURL": "https://github.com/WuTong260/verra/releases/download/v0.16.0/VerraPad-0.16.0-unsigned.ipa",
-          "size": 6146993,
-          "sha256": "58a5c8b9c9a3028fd4204f623ee9610ec7a7a71766f64bc5c2fac6a5830a07ee",
+          "version": "0.16.1",
+          "buildVersion": "2",
+          "date": "2026-12-06T01:45:06Z",
+          "localizedDescription": "澄镜 VerraPad v0.16.1：与 Mac 端 v0.16.1 同步更新（修复 macOS 26/27 关闭设置窗口崩溃弹窗，并更新中英双版文档与适配机型说明）。",
+          "downloadURL": "https://github.com/WuTong260/verra/releases/download/v0.16.1/VerraPad-0.16.1-unsigned.ipa",
+          "size": 6146996,
+          "sha256": "ea643feb514e8c8f7aa336b7a8f68ae0e354dbe6752df2fe6102464971dfa654",
           "minOSVersion": "17.0"
         }
       ],

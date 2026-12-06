@@ -365,8 +365,8 @@ export function createAssistantContext({ rootDir = DEFAULT_ROOT, sandboxDir = ""
         },
         ipad: {
           autorenewConfigured: sb.autorenewConfigured,
-          exportedIpaPath: fs.existsSync(path.join(paths.downloadsDir, path.basename(ipaPath || "VerraPad-0.16.0-unsigned.ipa")))
-            ? path.join(paths.downloadsDir, path.basename(ipaPath || "VerraPad-0.16.0-unsigned.ipa"))
+          exportedIpaPath: fs.existsSync(path.join(paths.downloadsDir, path.basename(ipaPath || "VerraPad-0.16.1-unsigned.ipa")))
+            ? path.join(paths.downloadsDir, path.basename(ipaPath || "VerraPad-0.16.1-unsigned.ipa"))
             : null,
         },
         task: taskState,

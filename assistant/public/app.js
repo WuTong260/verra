@@ -190,7 +190,7 @@ function renderState(s) {
 
   // Sandbox discreet toggle
   $("#sandbox-widget").classList.toggle("hidden", s.mode !== "sandbox");
-  $("#version-note").textContent = s.mode === "sandbox" ? "v0.16.0 (演示)" : "v0.16.0";
+  $("#version-note").textContent = s.mode === "sandbox" ? "v0.16.1 (演示)" : "v0.16.1";
 
   // Step badges
   setNavDone(0, currentStep > 0 || prog.relayOk);

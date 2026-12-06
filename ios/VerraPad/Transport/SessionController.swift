@@ -389,7 +389,7 @@ extension SessionController: WebRTCSessionDelegate {
                 pass: self.host.pass,
                 device: deviceLabel,
                 codecs: ["h264", "opus", "nack"],
-                ua: "VerraPad/0.16.0 (iPadOS \(UIDevice.current.systemVersion))",
+                ua: "VerraPad/0.16.1 (iPadOS \(UIDevice.current.systemVersion))",
                 cursor: true,
                 acks: true
             ))

@@ -1614,7 +1614,10 @@ impl Paths {
                 )
             })
             .filter(|dir| dir.is_dir());
+        #[cfg(debug_assertions)]
         let source = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        #[cfg(not(debug_assertions))]
+        let source = PathBuf::from(".");
         let web_dir = web_dir
             .or(installed.clone())
             .unwrap_or_else(|| source.join("web"));

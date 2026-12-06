@@ -88,7 +88,7 @@ The script downloads the release bundle, unzips it, clears macOS quarantine flag
 
 ### Option 2: Manual Offline Release Bundle
 
-1. Download `Verra-Release-Bundle-0.16.0-arm64.zip` from [GitHub Releases](https://github.com/WuTong260/verra/releases) and unzip it.
+1. Download `Verra-Release-Bundle-0.16.1-arm64.zip` from [GitHub Releases](https://github.com/WuTong260/verra/releases) and unzip it.
 2. **Right-click → Open** on `澄镜安装助手.app` (required once on first launch for ad-hoc signed open-source apps).
 
 ---
@@ -133,7 +133,7 @@ You can keep **both routes installed at the same time** (use Route B daily for b
 Step 4 of the Setup Assistant provides **3 free installation methods**:
 
 1. **Method 1: Sideloadly (Recommended, No Xcode Needed)**
-   - Click export in the assistant to save `VerraPad-0.16.0-unsigned.ipa` to your Downloads folder.
+   - Click export in the assistant to save `VerraPad-0.16.1-unsigned.ipa` to your Downloads folder.
    - Connect your iPad via USB, drag the `.ipa` into free [Sideloadly](https://sideloadly.io), sign in with your own free Apple ID, check **Wi-Fi Refresh**, and click **Start**.
    - On your iPad, enable **Developer Mode** (*Settings → Privacy & Security → Developer Mode*) and trust your certificate (*Settings → General → VPN & Device Management*), then open Verra and scan the QR code.
 2. **Method 2: AltStore (App-Store Style Install & Wi-Fi Refresh)**

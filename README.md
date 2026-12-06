@@ -85,7 +85,7 @@ curl -fsSL https://raw.githubusercontent.com/WuTong260/verra/main/scripts/instal
 
 ### 方式 2：手动下载离线发行包（适合发给朋友或离线保存）
 
-1. 前往 [Releases](https://github.com/WuTong260/verra/releases) 下载最新版的 `Verra-Release-Bundle-0.16.0-arm64.zip` 并双击解压。
+1. 前往 [Releases](https://github.com/WuTong260/verra/releases) 下载最新版的 `Verra-Release-Bundle-0.16.1-arm64.zip` 并双击解压。
 2. 在解压后的文件夹里，对 **`澄镜安装助手.app`** **右键 → 打开**（首次打开未公证软件需右键确认一次）。
 
 > 需要更细致的图文步骤说明，可直接阅读：[零基础用户安装指南](docs/用户安装指南.md)。
@@ -132,7 +132,7 @@ curl -fsSL https://raw.githubusercontent.com/WuTong260/verra/main/scripts/instal
 安装助手第 4 步内置了 **3 种免费安装方式** 任选其一：
 
 1. **方式 1：普通安装（推荐，免装 Xcode，使用免费 [Sideloadly](https://sideloadly.io)）**
-   - 在助手里一键导出 `VerraPad-0.16.0-unsigned.ipa` 到「下载」文件夹；
+   - 在助手里一键导出 `VerraPad-0.16.1-unsigned.ipa` 到「下载」文件夹；
    - 数据线连上 iPad，把 `.ipa` 拖进 Sideloadly，填自己的免费 Apple ID，勾上 **Wi-Fi Refresh** 点 Start；
    - 在 iPad 开启「开发者模式」并信任证书后，打开「澄镜」扫码即可。
 2. **方式 2：AltStore（像应用商店一样一键安装与同 Wi-Fi 自动续期）**
