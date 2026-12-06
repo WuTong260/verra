@@ -22,10 +22,18 @@ pub fn run() -> anyhow::Result<()> {
     gpui_kit::application().run(|cx: &mut App| {
         gpui_kit::init(cx);
         cx.activate(true);
+        // Work around a macOS 26/27 AppKit + GPUI teardown race where
+        // `_NSTouchBarFinderObservation invalidate` throws an uncaught KVO
+        // exception on `NSDisplayCycleFlush` after the settings window closes.
+        // The settings window is an isolated subprocess with no unsaved state
+        // on exit, so terminating immediately avoids the post-close flush crash.
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
-                cx.quit();
+                std::process::exit(0);
             }
+        }).detach();
+        cx.on_app_quit(|_| async {
+            std::process::exit(0);
         }).detach();
 
         let options = WindowOptions {
@@ -36,10 +44,13 @@ pub fn run() -> anyhow::Result<()> {
         };
         gpui_kit::open_window(options, cx, |window, cx| {
             window.set_window_title("澄镜 · Verra");
+            window.on_window_should_close(cx, |_, _| {
+                std::process::exit(0);
+            });
             cx.new(|cx| Panel::new(window, cx))
         }).expect("打开澄镜设置");
     });
-    Ok(())
+    std::process::exit(0);
 }
 
 struct Panel {
