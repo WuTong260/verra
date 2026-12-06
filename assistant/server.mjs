@@ -23,11 +23,13 @@ const PUBLIC_DIR = path.join(__dirname, "public");
 const DEFAULT_ROOT = path.resolve(__dirname, "..");
 
 const WORKER_NAME_RE = /^[a-z][a-z0-9-]{0,62}$/;
+const TURN_KEY_ID_RE = /^[A-Za-z0-9_-]{6,128}$/;
 const SETTINGS_TARGETS = {
   screen: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
   accessibility: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
   cloudflare_signup: "https://dash.cloudflare.com/sign-up/workers-and-pages",
   cloudflare_workers: "https://dash.cloudflare.com/?to=/:account/workers-and-pages",
+  cloudflare_turn: "https://dash.cloudflare.com/?to=/:account/calls",
   sideloadly: "https://sideloadly.io",
   altstore: "https://altstore.io",
   sidestore: "https://sidestore.io",
@@ -147,13 +149,98 @@ async function probeRelayHealth(relayUrl) {
   }
 }
 
-function runCommand(cmd, args, { cwd, env, onLine, timeoutMs = 180000 } = {}) {
+export function maskTurnKeyId(keyId) {
+  const s = String(keyId || "").trim();
+  if (!s) return "";
+  if (s.length <= 8) return `${s.slice(0, 2)}...${s.slice(-2)}`;
+  return `${s.slice(0, 4)}...${s.slice(-4)}`;
+}
+
+function hasTurnIceUrl(payload) {
+  const raw = payload?.iceServers;
+  const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  return list.some((entry) =>
+    [].concat(entry?.urls ?? []).some((u) => /^turns?:/i.test(String(u)))
+  );
+}
+
+export async function verifyCloudflareTurnCredentials(turnKeyId, turnApiToken, { fetchImpl = fetch, timeoutMs = 10000 } = {}) {
+  const endpoint = `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(turnKeyId)}/credentials/generate-ice-servers`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let res;
+  try {
+    res = await fetchImpl(endpoint, {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${turnApiToken}`,
+        "Content-Type": "application/json",
+        "User-Agent": "VerraSetupAssistant/1.0",
+      },
+      body: JSON.stringify({ ttl: 3600 }),
+    });
+  } catch (err) {
+    if (err?.name === "AbortError") {
+      throw new Error(L(
+        "验证 Cloudflare TURN 凭证超时，请检查网络连接（国内请确认代理/VPN 已开启）",
+        "Timed out verifying Cloudflare TURN credentials. Check your network (enable VPN/proxy in Mainland China)."
+      ));
+    }
+    throw new Error(L(
+      "无法连接 Cloudflare TURN 验证接口，请检查网络或代理/VPN 后重试",
+      "Unable to reach Cloudflare TURN API. Check your network or VPN/proxy and try again."
+    ));
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (res.status === 401 || res.status === 403) {
+    throw new Error(L(
+      `TURN 凭证无效（HTTP ${res.status}），请检查 TURN Key ID 与 API Token 是否填写正确`,
+      `Invalid TURN credentials (HTTP ${res.status}). Please double-check your TURN Key ID and API Token.`
+    ));
+  }
+  if (res.status === 404) {
+    throw new Error(L(
+      "未找到对应的 TURN Key ID（HTTP 404），请确认 Key ID 来自 Cloudflare Realtime / Calls",
+      "TURN Key ID not found (HTTP 404). Confirm the Key ID from Cloudflare Realtime / Calls."
+    ));
+  }
+  if (!res.ok) {
+    throw new Error(L(
+      `Cloudflare TURN 验证失败（HTTP ${res.status}），请稍后重试`,
+      `Cloudflare TURN verification failed (HTTP ${res.status}). Please try again.`
+    ));
+  }
+
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+    data = null;
+  }
+  if (!hasTurnIceUrl(data)) {
+    throw new Error(L(
+      "Cloudflare 未返回有效的 turn: 中继地址，请确认该 Key 已在 Realtime / Calls 中启用",
+      "Cloudflare did not return a valid turn: server URL. Confirm this key is active in Realtime / Calls."
+    ));
+  }
+  return { ok: true };
+}
+
+function runCommand(cmd, args, { cwd, env, onLine, timeoutMs = 180000, stdinText } = {}) {
   return new Promise((resolve, reject) => {
+    const useStdin = stdinText !== undefined;
     const child = spawn(cmd, args, {
       cwd,
       env: { ...process.env, ...env },
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: [useStdin ? "pipe" : "ignore", "pipe", "pipe"],
     });
+    if (useStdin && child.stdin) {
+      child.stdin.on("error", () => {});
+      child.stdin.end(String(stdinText));
+    }
     let stdout = "";
     let stderr = "";
     let finished = false;
@@ -204,6 +291,7 @@ export function createAssistantContext({ rootDir = DEFAULT_ROOT, sandboxDir = ""
         tempCacheDir: path.join(sandboxDir, "Caches", "VerraSetup"),
         downloadsDir: path.join(sandboxDir, "Downloads"),
         sandboxStateFile: path.join(sandboxDir, "sandbox-state.json"),
+        assistantStateFile: "",
       }
     : {
         applicationsDir: "/Applications",
@@ -212,6 +300,7 @@ export function createAssistantContext({ rootDir = DEFAULT_ROOT, sandboxDir = ""
         tempCacheDir: path.join(os.homedir(), "Library", "Caches", "VerraSetup"),
         downloadsDir: path.join(os.homedir(), "Downloads"),
         sandboxStateFile: "",
+        assistantStateFile: path.join(os.homedir(), "Library", "Application Support", "Verra", "assistant-state.json"),
       };
 
   if (isSandbox) {
@@ -262,6 +351,8 @@ export function createAssistantContext({ rootDir = DEFAULT_ROOT, sandboxDir = ""
       relayUrl: "",
       relayHealthy: false,
       workerName: "verra",
+      turnEnabled: false,
+      turnKeyIdMasked: "",
       permissions: {
         screen_recording: false,
         accessibility: false,
@@ -284,6 +375,42 @@ export function createAssistantContext({ rootDir = DEFAULT_ROOT, sandboxDir = ""
 
   function saveSandboxState(next) {
     writeJsonAtomic(paths.sandboxStateFile, next);
+    return next;
+  }
+
+  function getAssistantMeta() {
+    if (isSandbox) {
+      const sb = getSandboxState();
+      return {
+        workerName: sb.workerName || "verra",
+        turnEnabled: Boolean(sb.turnEnabled),
+        turnKeyIdMasked: String(sb.turnKeyIdMasked || ""),
+      };
+    }
+    const loaded = readJsonSafe(paths.assistantStateFile, {}) || {};
+    return {
+      workerName: typeof loaded.workerName === "string" && WORKER_NAME_RE.test(loaded.workerName) ? loaded.workerName : "verra",
+      turnEnabled: Boolean(loaded.turnEnabled),
+      turnKeyIdMasked: typeof loaded.turnKeyIdMasked === "string" ? loaded.turnKeyIdMasked : "",
+    };
+  }
+
+  function saveAssistantMeta(patch) {
+    const prev = getAssistantMeta();
+    const next = {
+      workerName: typeof patch.workerName === "string" && WORKER_NAME_RE.test(patch.workerName) ? patch.workerName : prev.workerName,
+      turnEnabled: patch.turnEnabled !== undefined ? Boolean(patch.turnEnabled) : prev.turnEnabled,
+      turnKeyIdMasked: patch.turnKeyIdMasked !== undefined ? String(patch.turnKeyIdMasked || "") : prev.turnKeyIdMasked,
+    };
+    if (isSandbox) {
+      const sb = getSandboxState();
+      sb.workerName = next.workerName;
+      sb.turnEnabled = next.turnEnabled;
+      sb.turnKeyIdMasked = next.turnKeyIdMasked;
+      saveSandboxState(sb);
+    } else if (paths.assistantStateFile) {
+      writeJsonAtomic(paths.assistantStateFile, next);
+    }
     return next;
   }
 
@@ -374,6 +501,8 @@ export function createAssistantContext({ rootDir = DEFAULT_ROOT, sandboxDir = ""
           url: sb.relayUrl,
           healthy: sb.relayHealthy,
           workerName: sb.workerName,
+          turnEnabled: Boolean(sb.turnEnabled),
+          turnKeyIdMasked: String(sb.turnKeyIdMasked || ""),
         },
         pairing: {
           active: activePairing,
@@ -381,8 +510,8 @@ export function createAssistantContext({ rootDir = DEFAULT_ROOT, sandboxDir = ""
         },
         ipad: {
           autorenewConfigured: sb.autorenewConfigured,
-          exportedIpaPath: fs.existsSync(path.join(paths.downloadsDir, path.basename(ipaPath || "VerraPad-0.17.0-unsigned.ipa")))
-            ? path.join(paths.downloadsDir, path.basename(ipaPath || "VerraPad-0.17.0-unsigned.ipa"))
+          exportedIpaPath: fs.existsSync(path.join(paths.downloadsDir, path.basename(ipaPath || "VerraPad-0.18.0-unsigned.ipa")))
+            ? path.join(paths.downloadsDir, path.basename(ipaPath || "VerraPad-0.18.0-unsigned.ipa"))
             : null,
         },
         task: taskState,
@@ -409,6 +538,7 @@ export function createAssistantContext({ rootDir = DEFAULT_ROOT, sandboxDir = ""
     }
 
     const autorenewPlist = path.join(paths.launchAgentsDir, "com.verra.ipad.autorenew.plist");
+    const meta = getAssistantMeta();
 
     return {
       mode: "real",
@@ -441,7 +571,9 @@ export function createAssistantContext({ rootDir = DEFAULT_ROOT, sandboxDir = ""
       relay: {
         url: relayUrl,
         healthy: status?.remote === "ready",
-        workerName: "verra",
+        workerName: meta.workerName,
+        turnEnabled: meta.turnEnabled,
+        turnKeyIdMasked: meta.turnKeyIdMasked,
       },
       pairing: {
         active: activePairing,
@@ -606,6 +738,7 @@ export function createAssistantContext({ rootDir = DEFAULT_ROOT, sandboxDir = ""
         await runCommand(getVerraHostBin(), ["config", "relay", deployedUrl], { onLine: appendLog });
         appendLog(L("已自动写入 Mac 端 Verra 中继配置", "Saved relay URL to Verra host configuration"));
       }
+      saveAssistantMeta({ workerName: cleanName });
 
       taskState.running = false;
       taskState.status = "success";
@@ -638,6 +771,183 @@ export function createAssistantContext({ rootDir = DEFAULT_ROOT, sandboxDir = ""
       await runCommand(getVerraHostBin(), ["config", "relay", clean]);
     }
     return { ok: true, relayUrl: clean, probe };
+  }
+
+  async function getTurnStatus() {
+    const meta = getAssistantMeta();
+    return {
+      ok: true,
+      workerName: meta.workerName,
+      turnEnabled: meta.turnEnabled,
+      turnKeyIdMasked: meta.turnKeyIdMasked,
+    };
+  }
+
+  async function ensureWranglerReadyForTurn() {
+    const wranglerBin = path.join(relayDir, "node_modules", ".bin", "wrangler");
+    if (!fs.existsSync(wranglerBin)) {
+      appendLog(L("正在安装轻量 wrangler 部署器…", "Installing Wrangler CLI…"));
+      const npmRes = await runCommand("npm", ["ci", "--no-audit", "--no-fund"], {
+        cwd: relayDir,
+        onLine: appendLog,
+        timeoutMs: 240000,
+      });
+      if (npmRes.code !== 0) {
+        throw new Error(L("安装 wrangler 失败，请检查网络连接", "Failed to install Wrangler. Please check your network connection."));
+      }
+    }
+    const who = await runCommand(wranglerBin, ["whoami"], { cwd: relayDir, timeoutMs: 30000 });
+    if (who.code !== 0 || /not authenticated/i.test(who.stdout + who.stderr)) {
+      throw new Error(L(
+        "尚未登录 Cloudflare，请先点击上方「去 Cloudflare 登录并建好」完成授权",
+        "Not signed in to Cloudflare yet. Please complete Cloudflare deployment above first."
+      ));
+    }
+    return wranglerBin;
+  }
+
+  async function configureCloudflareTurn({ workerName, turnKeyId, turnApiToken, action } = {}) {
+    const act = String(action || "").trim().toLowerCase();
+    if (act !== "save" && act !== "clear") {
+      throw new Error(L("不支持的 TURN 操作类型，仅支持 save 或 clear", "Unsupported TURN action. Expected \"save\" or \"clear\"."));
+    }
+
+    const currentMeta = getAssistantMeta();
+    const cleanWorker = String(workerName || currentMeta.workerName || "verra").trim().toLowerCase();
+    if (!WORKER_NAME_RE.test(cleanWorker)) {
+      throw new Error(L(
+        "Worker 名称只能以小写字母开头，包含小写字母、数字和连字符",
+        "Worker name must start with a lowercase letter and contain only lowercase letters, numbers, and hyphens."
+      ));
+    }
+
+    if (act === "clear") {
+      if (isSandbox) {
+        saveAssistantMeta({ workerName: cleanWorker, turnEnabled: false, turnKeyIdMasked: "" });
+        appendLog(L(`封闭沙盒：已移除 Worker (${cleanWorker}) 的 TURN Secret 配置`, `Sandbox: cleared TURN secrets on Worker (${cleanWorker})`));
+        return {
+          ok: true,
+          action: "clear",
+          workerName: cleanWorker,
+          turnEnabled: false,
+          turnKeyIdMasked: "",
+          message: L("已关闭并清除 TURN 外网增强配置", "Disabled and cleared TURN relay boost."),
+        };
+      }
+
+      const wranglerBin = await ensureWranglerReadyForTurn();
+      for (const secretName of ["TURN_KEY_ID", "TURN_KEY_API_TOKEN"]) {
+        const del = await runCommand(
+          wranglerBin,
+          ["secret", "delete", secretName, "--name", cleanWorker, "--force"],
+          { cwd: relayDir, timeoutMs: 60000 }
+        );
+        const out = `${del.stdout}\n${del.stderr}`;
+        if (del.code !== 0 && !/not found|does not exist|no secret/i.test(out)) {
+          throw new Error(L(
+            `清除 Cloudflare Secret (${secretName}) 失败，请确认 Worker「${cleanWorker}」已部署`,
+            `Failed to delete Cloudflare secret (${secretName}). Confirm Worker "${cleanWorker}" is deployed.`
+          ));
+        }
+      }
+      saveAssistantMeta({ workerName: cleanWorker, turnEnabled: false, turnKeyIdMasked: "" });
+      appendLog(L(`已从 Worker (${cleanWorker}) 清除 TURN 外网增强配置`, `Cleared TURN secrets from Worker (${cleanWorker})`));
+      return {
+        ok: true,
+        action: "clear",
+        workerName: cleanWorker,
+        turnEnabled: false,
+        turnKeyIdMasked: "",
+        message: L("已关闭并清除 TURN 外网增强配置", "Disabled and cleared TURN relay boost."),
+      };
+    }
+
+    // action === "save"
+    const cleanKeyId = String(turnKeyId || "").trim();
+    const cleanToken = String(turnApiToken || "").trim();
+    if (!TURN_KEY_ID_RE.test(cleanKeyId)) {
+      throw new Error(L(
+        "请输入有效的 TURN Key ID（仅含字母、数字、连字符或下划线）",
+        "Please enter a valid TURN Key ID (letters, numbers, hyphens, or underscores)."
+      ));
+    }
+    if (cleanToken.length < 8) {
+      throw new Error(L(
+        "请输入完整的 TURN API Token",
+        "Please enter the full TURN API Token."
+      ));
+    }
+
+    const masked = maskTurnKeyId(cleanKeyId);
+
+    if (isSandbox) {
+      if (cleanToken === "SANDBOX_INVALID_401") {
+        throw new Error(L(
+          "TURN 凭证无效（HTTP 401），请检查 TURN Key ID 与 API Token 是否填写正确",
+          "Invalid TURN credentials (HTTP 401). Please double-check your TURN Key ID and API Token."
+        ));
+      }
+      if (cleanToken === "SANDBOX_TIMEOUT") {
+        throw new Error(L(
+          "验证 Cloudflare TURN 凭证超时，请检查网络连接（国内请确认代理/VPN 已开启）",
+          "Timed out verifying Cloudflare TURN credentials. Check your network (enable VPN/proxy in Mainland China)."
+        ));
+      }
+      saveAssistantMeta({ workerName: cleanWorker, turnEnabled: true, turnKeyIdMasked: masked });
+      appendLog(L(
+        `封闭沙盒：TURN 凭证验活通过（Key ID: ${masked}），已模拟写入 Worker (${cleanWorker})`,
+        `Sandbox: TURN credentials verified (Key ID: ${masked}) and written to Worker (${cleanWorker})`
+      ));
+      return {
+        ok: true,
+        action: "save",
+        workerName: cleanWorker,
+        turnEnabled: true,
+        turnKeyIdMasked: masked,
+        message: L("验证通过！免费 TURN 外网增强已开启", "Verified! Free TURN relay boost is now enabled."),
+      };
+    }
+
+    await verifyCloudflareTurnCredentials(cleanKeyId, cleanToken);
+    const wranglerBin = await ensureWranglerReadyForTurn();
+
+    const putId = await runCommand(
+      wranglerBin,
+      ["secret", "put", "TURN_KEY_ID", "--name", cleanWorker],
+      { cwd: relayDir, stdinText: cleanKeyId, timeoutMs: 60000 }
+    );
+    if (putId.code !== 0) {
+      throw new Error(L(
+        `写入 TURN_KEY_ID 失败，请确认 Worker「${cleanWorker}」已在上方部署成功`,
+        `Failed to write TURN_KEY_ID secret. Confirm Worker "${cleanWorker}" has been deployed above.`
+      ));
+    }
+
+    const putToken = await runCommand(
+      wranglerBin,
+      ["secret", "put", "TURN_KEY_API_TOKEN", "--name", cleanWorker],
+      { cwd: relayDir, stdinText: cleanToken, timeoutMs: 60000 }
+    );
+    if (putToken.code !== 0) {
+      throw new Error(L(
+        `写入 TURN_KEY_API_TOKEN 失败，请确认 Worker「${cleanWorker}」已在上方部署成功`,
+        `Failed to write TURN_KEY_API_TOKEN secret. Confirm Worker "${cleanWorker}" has been deployed above.`
+      ));
+    }
+
+    saveAssistantMeta({ workerName: cleanWorker, turnEnabled: true, turnKeyIdMasked: masked });
+    appendLog(L(
+      `TURN 凭证验活通过（Key ID: ${masked}），已安全写入 Worker (${cleanWorker})`,
+      `TURN credentials verified (Key ID: ${masked}) and saved to Worker (${cleanWorker})`
+    ));
+    return {
+      ok: true,
+      action: "save",
+      workerName: cleanWorker,
+      turnEnabled: true,
+      turnKeyIdMasked: masked,
+      message: L("验证通过！免费 TURN 外网增强已开启", "Verified! Free TURN relay boost is now enabled."),
+    };
   }
 
   async function startHost({ autostart = false } = {}) {
@@ -993,6 +1303,8 @@ export function createAssistantContext({ rootDir = DEFAULT_ROOT, sandboxDir = ""
     installMacApp,
     deployCloudflare,
     saveCustomDomain,
+    getTurnStatus,
+    configureCloudflareTurn,
     startHost,
     createPairingLink,
     revokeDevice,
@@ -1091,6 +1403,9 @@ export function startAssistantServer(opts = {}) {
       if (req.method === "GET" && pathname === "/api/state") {
         return sendJson(res, 200, await ctx.getState());
       }
+      if (req.method === "GET" && pathname === "/api/cloudflare/turn") {
+        return sendJson(res, 200, await ctx.getTurnStatus());
+      }
       if (req.method === "GET" && pathname === "/api/ipad/xcode-status") {
         return sendJson(res, 200, await ctx.inspectXcode());
       }
@@ -1108,6 +1423,8 @@ export function startAssistantServer(opts = {}) {
             return sendJson(res, 200, await ctx.deployCloudflare(body));
           case "/api/cloudflare/custom-domain":
             return sendJson(res, 200, await ctx.saveCustomDomain(body));
+          case "/api/cloudflare/turn":
+            return sendJson(res, 200, await ctx.configureCloudflareTurn(body));
           case "/api/host/start":
             return sendJson(res, 200, await ctx.startHost(body));
           case "/api/pairing/create":

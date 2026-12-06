@@ -97,8 +97,14 @@ final class FullscreenCanvasController: UIViewController {
         session.onCursorUpdated = { [weak self] pos, images in
             self?.updateCursorLayer(pos: pos, images: images)
         }
+        session.onLayoutUpdated = { [weak self] activeStream in
+            self?.applyActiveStreamLayout(activeStream)
+        }
         if let existingTrack = session.videoTrack {
             bindTrack(existingTrack)
+        }
+        if let currentStream = session.streams.first {
+            applyActiveStreamLayout(currentStream)
         }
 
         // Hardware cursor overlay layer
@@ -184,6 +190,13 @@ final class FullscreenCanvasController: UIViewController {
         guard size.width > 0, size.height > 0 else { return }
         let scale = view.window?.screen.scale ?? UIScreen.main.scale
         session.updateCanvasSize(pointsSize: size, scale: scale)
+    }
+
+    private func applyActiveStreamLayout(_ stream: DisplayInfo?) {
+        if let stream, stream.width > 0, stream.height > 0 {
+            videoResolution = CGSize(width: stream.width, height: stream.height)
+        }
+        updateCursorLayer(pos: session.cursorPos, images: session.cursorImages)
     }
 
     private func currentVideoRect() -> CGRect {
@@ -523,7 +536,9 @@ final class FullscreenCanvasController: UIViewController {
 extension FullscreenCanvasController: RTCVideoViewDelegate {
     func videoView(_ videoView: RTCVideoRenderer, didChangeVideoSize size: CGSize) {
         Task { @MainActor [weak self] in
-            self?.videoResolution = size
+            guard let self, size.width > 0, size.height > 0 else { return }
+            self.videoResolution = size
+            self.updateCursorLayer(pos: self.session.cursorPos, images: self.session.cursorImages)
         }
     }
 }

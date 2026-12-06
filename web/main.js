@@ -1221,7 +1221,7 @@ function onConnectionStatus(text) {
   else if (text.startsWith('connection failed') && remoteKey) {
     // Remote: the reason is specific (offline, identity check, no route), so show it.
     const reason = text.replace(/^connection failed: /, '').replace(/, retrying…$/, '');
-    showStatus('error', t("Can't reach {name}", { name }), t('{reason} Retrying…', { reason }));
+    showStatus('error', t("Can't reach {name}", { name }), t('{reason} Retrying…', { reason: t(reason) }));
   } else if (text.startsWith('connection failed'))
     showStatus('error', t("Can't reach {name}", { name }), t('Retrying. Make sure Verra is running there and this device is on its network, a VPN into it, or the same Tailscale.'));
   else if (text.startsWith('waiting for access token')) hideStatus();

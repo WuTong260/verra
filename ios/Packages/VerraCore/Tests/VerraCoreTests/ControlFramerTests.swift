@@ -41,4 +41,28 @@ final class ControlFramerTests: XCTestCase {
             .unknown(type: "futureFeature")
         )
     }
+
+    func testSelectDisplayEncodesExactHostContractAndLayoutDecodesDisplays() throws {
+        // Matches verra-host/src/control.rs: ClientMsg::SelectDisplay { id: u32 }
+        // with #[serde(tag = "t", rename_all = "camelCase")]
+        let framed = try ControlFramer.encode(ClientControlMsg.selectDisplay(id: 69733382))
+        var framer = ControlFramer()
+        let payloads = try framer.append(framed)
+        XCTAssertEqual(payloads.count, 1)
+
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: payloads[0]) as? [String: Any])
+        XCTAssertEqual(Set(json.keys), Set(["t", "id"]))
+        XCTAssertEqual(json["t"] as? String, "selectDisplay")
+        XCTAssertEqual((json["id"] as? NSNumber)?.uint32Value, 69733382)
+
+        let layoutJSON = Data(
+            #"{"t":"layout","streams":[{"id":2,"width":2560,"height":1440,"x":1920,"y":0,"points_width":2560,"points_height":1440,"main":false,"builtin":false}],"displays":[{"id":1,"width":3024,"height":1964,"x":0,"y":0,"points_width":1512,"points_height":982,"main":true,"builtin":true},{"id":2,"width":2560,"height":1440,"x":1920,"y":0,"points_width":2560,"points_height":1440,"main":false,"builtin":false}]}"#.utf8
+        )
+        let decoded = try JSONDecoder().decode(ServerControlMsg.self, from: layoutJSON)
+        guard case let .layout(streams, displays) = decoded else {
+            return XCTFail("Expected .layout control message")
+        }
+        XCTAssertEqual(streams.map(\.id), [2])
+        XCTAssertEqual(displays?.map(\.id), [1, 2])
+    }
 }

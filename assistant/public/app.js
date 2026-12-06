@@ -1,5 +1,5 @@
 const csrfToken = document.querySelector('meta[name="verra-token"]')?.getAttribute("content") || "";
-const APP_VERSION = "0.17.0";
+const APP_VERSION = "0.18.0";
 const i18n = window.VERRA_LANG_API;
 const tr = (...args) => i18n.tr(...args);
 
@@ -11,6 +11,7 @@ let lastPairingUrl = "";
 let autoQrRequested = false;
 let xcodeInspectLoaded = false;
 let lastXcodeTaskStatus = "";
+let turnBusy = false;
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -227,6 +228,24 @@ function renderState(s) {
     $("#relay-ok-row").classList.add("hidden");
   }
 
+  // Step 1 optional TURN boost
+  const turnOn = Boolean(s.relay.turnEnabled);
+  const turnMasked = s.relay.turnKeyIdMasked || "";
+  setTag($("#turn-status-pill"), turnOn ? tr("tag_turn_on") : tr("tag_turn_off"), turnOn ? "tag-ok" : "tag-muted");
+  const turnBanner = $("#turn-active-banner");
+  if (turnOn) {
+    turnBanner.classList.remove("hidden");
+    $("#turn-active-text").textContent = tr("turn_active_info", turnMasked);
+  } else {
+    turnBanner.classList.add("hidden");
+  }
+  if (!turnBusy) {
+    $("#btn-turn-save").disabled = Boolean(s.task.running);
+    $("#btn-turn-save").textContent = tr("s1_turn_save");
+    $("#btn-turn-clear").disabled = Boolean(s.task.running) || !turnOn;
+    $("#btn-turn-clear").textContent = tr("s1_turn_clear");
+  }
+
   if (s.task.logs && s.task.logs.length > 0) {
     $("#deploy-status-line").classList.remove("hidden");
     $("#deploy-status-text").textContent = s.task.message || tr("log_recorded");
@@ -300,6 +319,7 @@ function renderState(s) {
   // Step 4: Done & Devices
   const summaryRows = [
     { k: tr("sum_relay_k"), v: s.relay.url || tr("sum_relay_wait"), ok: prog.relayOk },
+    { k: tr("sum_turn_k"), v: turnOn ? tr("sum_turn_on", turnMasked) : tr("sum_turn_off"), ok: turnOn },
     { k: tr("sum_mac_k"), v: prog.macReady ? tr("sum_mac_ok") : tr("sum_mac_wait"), ok: prog.macReady },
     { k: tr("sum_renew_k"), v: s.ipad.autorenewConfigured ? tr("sum_renew_ok") : tr("sum_renew_off"), ok: s.ipad.autorenewConfigured },
   ];
@@ -491,6 +511,56 @@ $("#btn-save-domain").addEventListener("click", async () => {
     await refreshState();
   } catch (err) {
     showToast(err.message, true);
+  }
+});
+
+$("#btn-turn-save").addEventListener("click", async () => {
+  const workerName = $("#worker-name").value.trim() || latestState?.relay?.workerName || "verra";
+  const turnKeyId = $("#turn-key-id").value.trim();
+  const turnApiToken = $("#turn-api-token").value.trim();
+  if (!turnKeyId || !turnApiToken) {
+    return showToast(tr("toast_turn_need_fields"), true);
+  }
+  turnBusy = true;
+  $("#btn-turn-save").disabled = true;
+  $("#btn-turn-clear").disabled = true;
+  $("#btn-turn-save").textContent = tr("s1_turn_saving");
+  try {
+    const res = await api("POST", "/api/cloudflare/turn", {
+      action: "save",
+      workerName,
+      turnKeyId,
+      turnApiToken,
+    });
+    $("#turn-api-token").value = "";
+    showToast(res.message || tr("toast_turn_saved"));
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    turnBusy = false;
+    await refreshState();
+  }
+});
+
+$("#btn-turn-clear").addEventListener("click", async () => {
+  const workerName = $("#worker-name").value.trim() || latestState?.relay?.workerName || "verra";
+  turnBusy = true;
+  $("#btn-turn-save").disabled = true;
+  $("#btn-turn-clear").disabled = true;
+  $("#btn-turn-clear").textContent = tr("s1_turn_clearing");
+  try {
+    const res = await api("POST", "/api/cloudflare/turn", {
+      action: "clear",
+      workerName,
+    });
+    $("#turn-key-id").value = "";
+    $("#turn-api-token").value = "";
+    showToast(res.message || tr("toast_turn_cleared"));
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    turnBusy = false;
+    await refreshState();
   }
 });
 

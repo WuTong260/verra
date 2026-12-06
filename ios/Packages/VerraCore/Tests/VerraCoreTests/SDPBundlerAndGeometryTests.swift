@@ -84,4 +84,98 @@ final class SDPBundlerAndGeometryTests: XCTestCase {
         XCTAssertFalse(host.debugDescription.contains("super-secret-pass-value"))
         XCTAssertTrue(host.debugDescription.contains("hasPass: true"))
     }
+
+    func testSignalHelloTurnDetectionAndDiagnostics() {
+        let stunOnly = SignalHello(
+            online: true,
+            iceServers: [ICEServerConfig(urls: ["stun:stun.cloudflare.com:3478"])]
+        )
+        XCTAssertFalse(stunOnly.hasTurnServer)
+
+        let withTurn = SignalHello(
+            online: true,
+            iceServers: [
+                ICEServerConfig(urls: ["stun:stun.cloudflare.com:3478"]),
+                ICEServerConfig(urls: ["turns:turn.cloudflare.com:5349?transport=tcp"], username: "u", credential: "c"),
+            ]
+        )
+        XCTAssertTrue(withTurn.hasTurnServer)
+
+        XCTAssertFalse((SignalingError.signalingUnreachable.errorDescription ?? "").isEmpty)
+        XCTAssertTrue((SignalingError.signalingUnreachable.errorDescription ?? "").contains("VPN"))
+        XCTAssertTrue((SignalingError.p2pBlockedWithoutTurn.errorDescription ?? "").contains("TURN"))
+        XCTAssertFalse((SignalingError.turnConnectionUnstable.errorDescription ?? "").isEmpty)
+        XCTAssertFalse((SignalingError.hostOffline.errorDescription ?? "").isEmpty)
+        XCTAssertFalse((SignalingError.hostUnresponsive.errorDescription ?? "").isEmpty)
+    }
+
+    func testDisplayPickerSortingNamingAndCycling() {
+        let rightExt = DisplayInfo(
+            id: 30, width: 2560, height: 1440, x: 1920, y: 0,
+            pointsWidth: 2560, pointsHeight: 1440, main: false, builtin: false
+        )
+        let leftExt = DisplayInfo(
+            id: 20, width: 3840, height: 2160, x: -1920, y: 0,
+            pointsWidth: 1920, pointsHeight: 1080, main: false, builtin: false
+        )
+        let mainBuiltin = DisplayInfo(
+            id: 10, width: 3024, height: 1964, x: 0, y: 0,
+            pointsWidth: 1512, pointsHeight: 982, main: true, builtin: true
+        )
+        let tieXHigherId = DisplayInfo(
+            id: 40, width: 1920, height: 1080, x: 1920, y: 0,
+            pointsWidth: 1920, pointsHeight: 1080, main: false, builtin: false
+        )
+
+        let unsorted = [tieXHigherId, rightExt, leftExt, mainBuiltin]
+        let sorted = DisplayPickerHelper.sortedDisplays(unsorted)
+        // Main first, then x ascending (-1920 -> 1920), then id ascending (30 -> 40)
+        XCTAssertEqual(sorted.map(\.id), [10, 20, 30, 40])
+
+        // Labels in Chinese and English
+        XCTAssertEqual(DisplayPickerHelper.label(for: mainBuiltin, in: unsorted, isZh: true), "内建显示器")
+        XCTAssertEqual(DisplayPickerHelper.label(for: mainBuiltin, in: unsorted, isZh: false), "Built-in Display")
+        XCTAssertEqual(DisplayPickerHelper.label(for: leftExt, in: unsorted, isZh: true), "外接显示器 2")
+        XCTAssertEqual(DisplayPickerHelper.label(for: leftExt, in: unsorted, isZh: false), "External Display 2")
+        XCTAssertEqual(DisplayPickerHelper.label(for: rightExt, in: unsorted, isZh: true), "外接显示器 3")
+
+        // Non-builtin main display label (e.g. Mac mini)
+        let macMiniMain = DisplayInfo(
+            id: 1, width: 3840, height: 2160, x: 0, y: 0,
+            pointsWidth: 1920, pointsHeight: 1080, main: true, builtin: false
+        )
+        XCTAssertEqual(DisplayPickerHelper.label(for: macMiniMain, in: [macMiniMain, rightExt], isZh: true), "主显示器")
+        XCTAssertEqual(DisplayPickerHelper.label(for: macMiniMain, in: [macMiniMain, rightExt], isZh: false), "Main Display")
+        XCTAssertEqual(DisplayPickerHelper.detailText(for: macMiniMain, isZh: false), "3840×2160 (1920×1080 pt)")
+        XCTAssertEqual(DisplayPickerHelper.detailText(for: rightExt, isZh: false), "2560×1440")
+        XCTAssertEqual(
+            DisplayPickerHelper.switchedToast(for: rightExt, in: [macMiniMain, rightExt], isZh: true),
+            "已切换至 外接显示器 2 (2560×1440)"
+        )
+        XCTAssertEqual(
+            DisplayPickerHelper.switchedToast(for: rightExt, in: [macMiniMain, rightExt], isZh: false),
+            "Switched to External Display 2 (2560×1440)"
+        )
+
+        // Cycling edge cases: empty & single display -> nil
+        XCTAssertNil(DisplayPickerHelper.nextDisplayId(displays: [], currentStreamId: nil))
+        XCTAssertNil(DisplayPickerHelper.nextDisplayId(displays: [macMiniMain], currentStreamId: 1))
+
+        // 2-display ping-pong cycle
+        let pair = [rightExt, macMiniMain]
+        XCTAssertEqual(DisplayPickerHelper.nextDisplayId(displays: pair, currentStreamId: 1), 30)
+        XCTAssertEqual(DisplayPickerHelper.nextDisplayId(displays: pair, currentStreamId: 30), 1)
+        XCTAssertEqual(DisplayPickerHelper.nextDisplayId(displays: pair, currentStreamId: nil), 30)
+        XCTAssertEqual(DisplayPickerHelper.nextDisplayId(displays: pair, currentStreamId: 999), 1)
+
+        // 3-display wrap-around cycle
+        let trio = [rightExt, leftExt, mainBuiltin]
+        XCTAssertEqual(DisplayPickerHelper.nextDisplayId(displays: trio, currentStreamId: 10), 20)
+        XCTAssertEqual(DisplayPickerHelper.nextDisplayId(displays: trio, currentStreamId: 20), 30)
+        XCTAssertEqual(DisplayPickerHelper.nextDisplayId(displays: trio, currentStreamId: 30), 10)
+
+        // Active display ID fallback
+        XCTAssertEqual(DisplayPickerHelper.activeDisplayId(displays: pair, streams: [rightExt]), 30)
+        XCTAssertEqual(DisplayPickerHelper.activeDisplayId(displays: pair, streams: []), 1)
+    }
 }

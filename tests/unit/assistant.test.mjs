@@ -4,15 +4,16 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { startAssistantServer } from "../../assistant/server.mjs";
+import { startAssistantServer, maskTurnKeyId, verifyCloudflareTurnCredentials } from "../../assistant/server.mjs";
 import { encodeQrMatrix, renderQrSvg } from "../../assistant/qr.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 
-async function jsonReq(baseUrl, method, route, { token, body } = {}) {
+async function jsonReq(baseUrl, method, route, { token, body, lang } = {}) {
   const headers = {};
   if (token) headers["X-Verra-Token"] = token;
+  if (lang) headers["X-Verra-Lang"] = lang;
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const res = await fetch(`${baseUrl}${route}`, {
     method,
@@ -158,4 +159,185 @@ test("Setup Assistant full lifecycle in isolated --sandbox mode", async () => {
     await new Promise((r) => server.close(r));
     fs.rmSync(sandboxDir, { recursive: true, force: true });
   }
+});
+
+test("TURN configuration lifecycle in --sandbox: save, masked state, zero plaintext token on disk, clear, and bilingual errors", async () => {
+  assert.equal(maskTurnKeyId("abcd1234efgh5678"), "abcd...5678");
+  assert.equal(maskTurnKeyId("123456"), "12...56");
+  assert.equal(maskTurnKeyId(""), "");
+
+  const sandboxDir = fs.mkdtempSync(path.join(os.tmpdir(), "verra-assistant-turn-"));
+  const { server, url, token } = await startAssistantServer({
+    rootDir: REPO_ROOT,
+    sandboxDir,
+    port: 0,
+  });
+
+  try {
+    // 1. Initial TURN state is disabled and does not block normal state
+    const s0 = await jsonReq(url, "GET", "/api/state", { lang: "zh" });
+    assert.equal(s0.status, 200);
+    assert.equal(s0.data.relay.turnEnabled, false);
+    assert.equal(s0.data.relay.turnKeyIdMasked, "");
+
+    const g0 = await jsonReq(url, "GET", "/api/cloudflare/turn", { lang: "zh" });
+    assert.equal(g0.status, 200);
+    assert.equal(g0.data.turnEnabled, false);
+
+    // 2. Bilingual error validation (invalid action / invalid credentials / timeout)
+    const badActZh = await jsonReq(url, "POST", "/api/cloudflare/turn", {
+      token,
+      lang: "zh",
+      body: { action: "invalid" },
+    });
+    assert.equal(badActZh.status, 400);
+    assert.match(badActZh.data.error, /不支持/);
+
+    const badActEn = await jsonReq(url, "POST", "/api/cloudflare/turn", {
+      token,
+      lang: "en",
+      body: { action: "invalid" },
+    });
+    assert.equal(badActEn.status, 400);
+    assert.match(badActEn.data.error, /Unsupported TURN action/);
+
+    const auth401Zh = await jsonReq(url, "POST", "/api/cloudflare/turn", {
+      token,
+      lang: "zh",
+      body: {
+        action: "save",
+        workerName: "verra-turn",
+        turnKeyId: "abcd1234efgh5678",
+        turnApiToken: "SANDBOX_INVALID_401",
+      },
+    });
+    assert.equal(auth401Zh.status, 400);
+    assert.match(auth401Zh.data.error, /HTTP 401/);
+
+    const timeoutEn = await jsonReq(url, "POST", "/api/cloudflare/turn", {
+      token,
+      lang: "en",
+      body: {
+        action: "save",
+        workerName: "verra-turn",
+        turnKeyId: "abcd1234efgh5678",
+        turnApiToken: "SANDBOX_TIMEOUT",
+      },
+    });
+    assert.equal(timeoutEn.status, 400);
+    assert.match(timeoutEn.data.error, /Timed out/i);
+
+    // 3. Save valid TURN config in sandbox (ZH) and check masked state + zero plaintext leakage
+    const secretToken = "super-secret-cf-turn-token-9999";
+    const fullKeyId = "abcd1234efgh5678";
+    const savedZh = await jsonReq(url, "POST", "/api/cloudflare/turn", {
+      token,
+      lang: "zh",
+      body: {
+        action: "save",
+        workerName: "verra-turn",
+        turnKeyId: fullKeyId,
+        turnApiToken: secretToken,
+      },
+    });
+    assert.equal(savedZh.status, 200);
+    assert.equal(savedZh.data.ok, true);
+    assert.equal(savedZh.data.turnEnabled, true);
+    assert.equal(savedZh.data.turnKeyIdMasked, "abcd...5678");
+    assert.match(savedZh.data.message, /免费 TURN/);
+
+    // Verify /api/state reflects masked TURN state and never leaks plaintext token or full Key ID
+    const s1 = await jsonReq(url, "GET", "/api/state", { lang: "en" });
+    assert.equal(s1.status, 200);
+    assert.equal(s1.data.relay.turnEnabled, true);
+    assert.equal(s1.data.relay.turnKeyIdMasked, "abcd...5678");
+    const serializedState = JSON.stringify(s1.data);
+    assert.ok(!serializedState.includes(secretToken), "API state/logs must never contain plaintext turnApiToken");
+    assert.ok(!serializedState.includes(fullKeyId), "API state/logs must never expose unmasked turnKeyId");
+
+    const diskState = fs.readFileSync(path.join(sandboxDir, "sandbox-state.json"), "utf8");
+    assert.ok(!diskState.includes(secretToken), "Disk state must never persist plaintext turnApiToken");
+    assert.ok(!diskState.includes(fullKeyId), "Disk state must never persist unmasked turnKeyId");
+    assert.ok(diskState.includes("abcd...5678"));
+
+    // 4. Clear TURN config (EN)
+    const clearedEn = await jsonReq(url, "POST", "/api/cloudflare/turn", {
+      token,
+      lang: "en",
+      body: {
+        action: "clear",
+        workerName: "verra-turn",
+      },
+    });
+    assert.equal(clearedEn.status, 200);
+    assert.equal(clearedEn.data.ok, true);
+    assert.equal(clearedEn.data.turnEnabled, false);
+    assert.equal(clearedEn.data.turnKeyIdMasked, "");
+    assert.match(clearedEn.data.message, /Disabled and cleared TURN/);
+
+    const s2 = await jsonReq(url, "GET", "/api/state", { lang: "en" });
+    assert.equal(s2.data.relay.turnEnabled, false);
+    assert.equal(s2.data.relay.turnKeyIdMasked, "");
+
+    // 5. Frontend HTML includes collapsed TURN card & i18n dictionary has matching EN/ZH keys
+    const html = await (await fetch(`${url}/`)).text();
+    assert.ok(html.includes('id="turn-panel"'));
+    assert.ok(!html.includes('<details id="turn-panel" class="turn-card" open'));
+    assert.ok(html.includes('id="turn-api-token" class="input" type="password"'));
+
+    // Open Cloudflare TURN dashboard target works
+    const openTurn = await jsonReq(url, "POST", "/api/open-settings", {
+      token,
+      body: { target: "cloudflare_turn" },
+    });
+    assert.equal(openTurn.status, 200);
+    assert.ok(openTurn.data.uri.includes("dash.cloudflare.com"));
+  } finally {
+    await new Promise((r) => server.close(r));
+    fs.rmSync(sandboxDir, { recursive: true, force: true });
+  }
+});
+
+test("verifyCloudflareTurnCredentials distinguishes valid turn:, 401/403, missing turn:, and timeout", async () => {
+  // Valid response with turn: URL
+  const ok = await verifyCloudflareTurnCredentials("key12345678", "tok12345678", {
+    fetchImpl: async (endpoint, init) => {
+      assert.match(endpoint, /rtc\.live\.cloudflare\.com\/v1\/turn\/keys\/key12345678\/credentials\/generate-ice-servers/);
+      assert.equal(init.method, "POST");
+      assert.equal(init.headers.Authorization, "Bearer tok12345678");
+      assert.equal(init.body, JSON.stringify({ ttl: 3600 }));
+      return new Response(JSON.stringify({
+        iceServers: [{ urls: ["stun:stun.cloudflare.com:3478", "turn:turn.cloudflare.com:3478?transport=udp"], username: "u", credential: "c" }],
+      }), { status: 200 });
+    },
+  });
+  assert.equal(ok.ok, true);
+
+  // 401 credential failure
+  await assert.rejects(
+    verifyCloudflareTurnCredentials("key12345678", "badtok12345", {
+      fetchImpl: async () => new Response("Unauthorized", { status: 401 }),
+    }),
+    /401/
+  );
+
+  // 200 OK but no turn: URL
+  await assert.rejects(
+    verifyCloudflareTurnCredentials("key12345678", "tok12345678", {
+      fetchImpl: async () => new Response(JSON.stringify({ iceServers: [{ urls: ["stun:stun.cloudflare.com:3478"] }] }), { status: 200 }),
+    }),
+    /turn:/i
+  );
+
+  // AbortError timeout
+  await assert.rejects(
+    verifyCloudflareTurnCredentials("key12345678", "tok12345678", {
+      fetchImpl: async () => {
+        const e = new Error("Aborted");
+        e.name = "AbortError";
+        throw e;
+      },
+    }),
+    /超时|Timed out/i
+  );
 });

@@ -6,6 +6,7 @@
 
 [简体中文](README.md) | **English**
 
+[![CI](https://github.com/WuTong260/verra/actions/workflows/ci.yml/badge.svg)](https://github.com/WuTong260/verra/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/WuTong260/verra?color=0ea5e9&label=Release)](https://github.com/WuTong260/verra/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22c55e.svg)](LICENSE)
 [![macOS](https://img.shields.io/badge/macOS-14%2B%20Apple%20Silicon-111827?logo=apple&logoColor=white)](#supported-devices--prerequisites)
@@ -101,7 +102,7 @@ The script downloads the release bundle, unzips it, clears macOS quarantine flag
 
 ### Option 2: Manual Offline Release Bundle
 
-1. Download `Verra-Release-Bundle-0.17.0-arm64.zip` from [GitHub Releases](https://github.com/WuTong260/verra/releases) and unzip it.
+1. Download `Verra-Release-Bundle-0.18.0-arm64.zip` from [GitHub Releases](https://github.com/WuTong260/verra/releases) and unzip it.
 2. **Right-click → Open** on `Verra Setup Assistant.app` (required once on first launch for ad-hoc signed open-source apps).
 
 ---
@@ -157,7 +158,7 @@ You can keep **both routes installed at the same time** (use Route B daily for b
 Step 4 of the Setup Assistant provides **3 free installation methods**:
 
 1. **Method 1: Sideloadly (Recommended, No Xcode Needed)**
-   - Click export in the assistant to save `VerraPad-0.17.0-unsigned.ipa` to your Downloads folder.
+   - Click export in the assistant to save `VerraPad-0.18.0-unsigned.ipa` to your Downloads folder.
    - Connect your iPad via USB, drag the `.ipa` into free [Sideloadly](https://sideloadly.io), sign in with your own free Apple ID, check **Wi-Fi Refresh**, and click **Start**.
    - On your iPad, enable **Developer Mode** (*Settings → Privacy & Security → Developer Mode*) and trust your certificate (*Settings → General → VPN & Device Management*), then open Verra and scan the QR code.
 2. **Method 2: AltStore (App-Store Style Install & Wi-Fi Refresh)**
@@ -183,9 +184,9 @@ To keep this open-source project 100% free without paid Apple notarization, bina
 **3. Does Verra conflict with Clash, Surge, Shadowrocket, or other daily VPN apps?**
 No. Verra does not require Tailscale or take over a local VPN tunnel, so it runs smoothly alongside your existing proxy/VPN apps.
 
-**4. My iPad gets stuck on "Connecting to signaling relay" — what should I check?**
-- If using the free `*.workers.dev` URL in Mainland China, make sure your VPN/proxy is active on **both Mac and iPad** (note: enabling Developer Mode reboots your iPad and turns off VPN until you toggle it back on).
-- Confirm the Verra icon is online in your Mac's menu bar.
+**4. My iPad gets stuck connecting, times out, or fails on 5G hotspots / corporate / campus Wi-Fi — what should I check?**
+- **Signaling unreachable**: If using the free `*.workers.dev` URL in Mainland China, make sure your VPN/proxy is active on **both Mac and iPad** (note: enabling Developer Mode reboots your iPad and turns off VPN until you toggle it back on), and confirm the Verra icon is online in your Mac's menu bar.
+- **Direct connection times out on 5G hotspots / hotel or corporate Wi-Fi**: Strict symmetric NATs or firewalls can block direct WebRTC peer-to-peer links. Open **Step 2 (Cloudflare Relay)** in the Mac Setup Assistant, expand **Remote Boost: Configure Free TURN**, and follow the 3-step guide to create a free Cloudflare Realtime / Calls TURN key (**1 TB/month free traffic**, $0 for personal use) and verify it.
 
 **5. macOS still asks for Screen Recording or Accessibility permission after reinstalling `Verra.app`?**
 Open **System Settings → Privacy & Security** → **Screen & System Audio Recording** and **Accessibility**, select the old Verra entry, click **`-`** to remove it, then click **`+`** to re-add `/Applications/Verra.app`.

@@ -46,6 +46,24 @@ final class SessionController {
     private(set) var cursorImages: [UInt32: (image: UIImage, hx: CGFloat, hy: CGFloat, scale: CGFloat)] = [:]
     var onVideoTrackUpdated: ((RTCVideoTrack?) -> Void)?
     var onCursorUpdated: ((CursorPos?, [UInt32: (image: UIImage, hx: CGFloat, hy: CGFloat, scale: CGFloat)]) -> Void)?
+    var onLayoutUpdated: ((DisplayInfo?) -> Void)?
+
+    var sortedDisplays: [DisplayInfo] {
+        DisplayPickerHelper.sortedDisplays(displays)
+    }
+
+    var hasMultipleDisplays: Bool {
+        displays.count > 1
+    }
+
+    var activeDisplayId: UInt32? {
+        DisplayPickerHelper.activeDisplayId(displays: displays, streams: streams)
+    }
+
+    var activeDisplayIndex: Int? {
+        guard let activeId = activeDisplayId else { return nil }
+        return sortedDisplays.firstIndex(where: { $0.id == activeId })
+    }
 
     private var rtcSession: WebRTCSession?
     private var audioPlayer = VerraAudioPlayer()
@@ -137,6 +155,39 @@ final class SessionController {
         scheduleDisplayModeSync(debounced: false)
     }
 
+    func selectDisplay(_ id: UInt32) {
+        guard let session = rtcSession else { return }
+        let sorted = sortedDisplays
+        guard let target = sorted.first(where: { $0.id == id }) else { return }
+
+        // Avoid conflicting with virtual fit display (which blanks physical monitors):
+        // smoothly return to mirror mode before switching to the chosen physical display.
+        if displayMode == .fit {
+            displayMode = .mirror
+            host.preferredDisplayMode = .mirror
+            library.upsert(host)
+            lastSentFitSize = nil
+            session.sendControl(.fit(size: nil))
+        }
+
+        session.sendControl(.selectDisplay(id: id))
+        if currentCanvasPixelSize.width > 0, currentCanvasPixelSize.height > 0 {
+            session.sendControl(.viewport(streams: [[
+                UInt32(currentCanvasPixelSize.width.rounded()),
+                UInt32(currentCanvasPixelSize.height.rounded()),
+            ]]))
+        }
+        showToast(DisplayPickerHelper.switchedToast(for: target, in: sorted))
+    }
+
+    func cycleNextDisplay() {
+        guard let nextId = DisplayPickerHelper.nextDisplayId(
+            displays: displays,
+            currentStreamId: activeDisplayId
+        ) else { return }
+        selectDisplay(nextId)
+    }
+
     func setTouchMode(_ mode: TouchMode) {
         touchMode = mode
         host.preferredTouchMode = mode
@@ -212,8 +263,9 @@ final class SessionController {
                 await waitUntilSessionEnds(session)
             } catch {
                 if !isStopped {
-                    lastErrorDetail = error.localizedDescription
-                    phase = .reconnecting(error.localizedDescription)
+                    let message = Self.diagnosticMessage(for: error)
+                    lastErrorDetail = message
+                    phase = .reconnecting(message)
                 }
             }
 
@@ -367,6 +419,16 @@ final class SessionController {
             }
         }
     }
+
+    private static func diagnosticMessage(for error: Error) -> String {
+        if let sigError = error as? SignalingError {
+            return sigError.localizedDescription
+        }
+        if error is URLError {
+            return SignalingError.signalingUnreachable.localizedDescription
+        }
+        return error.localizedDescription
+    }
 }
 
 extension SessionController: WebRTCSessionDelegate {
@@ -389,7 +451,7 @@ extension SessionController: WebRTCSessionDelegate {
                 pass: self.host.pass,
                 device: deviceLabel,
                 codecs: ["h264", "opus", "nack"],
-                ua: "VerraPad/0.17.0 (iPadOS \(UIDevice.current.systemVersion))",
+                ua: "VerraPad/0.18.0 (iPadOS \(UIDevice.current.systemVersion))",
                 cursor: true,
                 acks: true
             ))
@@ -421,6 +483,7 @@ extension SessionController: WebRTCSessionDelegate {
                 self.host.lastConnectedAt = Date()
                 self.library.upsert(self.host)
                 self.phase = .connected
+                self.onLayoutUpdated?(welcome.streams.first)
                 self.applyCurrentDisplayMode()
                 if self.audioEnabled {
                     self.audioPlayer.start()
@@ -430,6 +493,9 @@ extension SessionController: WebRTCSessionDelegate {
             case let .layout(streams, displays):
                 self.streams = streams
                 if let displays { self.displays = displays }
+                self.cursorPos = nil
+                self.onLayoutUpdated?(streams.first)
+                self.onCursorUpdated?(nil, self.cursorImages)
 
             case let .waiting(msg):
                 self.phase = .waitingApproval(msg)

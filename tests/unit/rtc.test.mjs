@@ -2,7 +2,7 @@
 // host key in the link, over exactly the offer it sent.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bundledCandidates, fromB64url, hostIdFor, toB64url, verifyAnswer } from '../../web/rtc.js';
+import { bundledCandidates, diagnosticForStage, fromB64url, hasTurnServer, hostIdFor, toB64url, verifyAnswer } from '../../web/rtc.js';
 
 async function hostKey() {
   const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
@@ -52,4 +52,16 @@ test('an offer lists its candidates once, on the bundle\'s first m-line', () => 
   assert.doesNotMatch(tagged[1], /a=candidate:/);
   // An m-line outside the bundle has its own transport: left alone.
   assert.equal(bundledCandidates(offer('0 1')), offer('0 1'));
+});
+
+test('hasTurnServer and staged diagnostics distinguish signaling, offline, P2P-without-TURN, and TURN retry', () => {
+  assert.equal(hasTurnServer([{ urls: 'stun:stun.cloudflare.com:3478' }]), false);
+  assert.equal(hasTurnServer([{ urls: ['stun:stun.cloudflare.com:3478', 'turn:turn.cloudflare.com:3478'] }]), true);
+  assert.equal(hasTurnServer([{ urls: 'turns:turn.cloudflare.com:5349?transport=tcp' }]), true);
+
+  assert.match(diagnosticForStage('signaling'), /VPN\/proxy|Developer Mode/i);
+  assert.match(diagnosticForStage('offline'), /offline|menu bar/i);
+  assert.match(diagnosticForStage('ice', { hasTurn: false }), /TURN/i);
+  assert.match(diagnosticForStage('ice', { hasTurn: false }), /Step 2/i);
+  assert.match(diagnosticForStage('ice', { hasTurn: true }), /unstable|Retrying/i);
 });

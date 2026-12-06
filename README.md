@@ -6,6 +6,7 @@
 
 **简体中文** | [English](README.en.md)
 
+[![CI](https://github.com/WuTong260/verra/actions/workflows/ci.yml/badge.svg)](https://github.com/WuTong260/verra/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/WuTong260/verra?color=0ea5e9&label=Release)](https://github.com/WuTong260/verra/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22c55e.svg)](LICENSE)
 [![macOS](https://img.shields.io/badge/macOS-14%2B%20Apple%20Silicon-111827?logo=apple&logoColor=white)](#适配机型与安装前准备)
@@ -97,7 +98,7 @@ curl -fsSL https://raw.githubusercontent.com/WuTong260/verra/main/scripts/instal
 
 ### 方式 2：手动下载离线发行包（适合发给朋友或离线保存）
 
-1. 前往 [Releases](https://github.com/WuTong260/verra/releases) 下载最新版的 `Verra-Release-Bundle-0.17.0-arm64.zip` 并双击解压。
+1. 前往 [Releases](https://github.com/WuTong260/verra/releases) 下载最新版的 `Verra-Release-Bundle-0.18.0-arm64.zip` 并双击解压。
 2. 在解压后的文件夹里，对 **`澄镜安装助手`**（英文系统显示 `Verra Setup Assistant.app`）**右键 → 打开**（首次打开未公证软件需右键确认一次）。
 
 > 需要更细致的图文步骤说明，可直接阅读：[零基础用户安装指南](docs/用户安装指南.md)。
@@ -155,7 +156,7 @@ curl -fsSL https://raw.githubusercontent.com/WuTong260/verra/main/scripts/instal
 安装助手第 4 步内置了 **3 种免费安装方式** 任选其一：
 
 1. **方式 1：普通安装（推荐，免装 Xcode，使用免费 [Sideloadly](https://sideloadly.io)）**
-   - 在助手里一键导出 `VerraPad-0.17.0-unsigned.ipa` 到「下载」文件夹；
+   - 在助手里一键导出 `VerraPad-0.18.0-unsigned.ipa` 到「下载」文件夹；
    - 数据线连上 iPad，把 `.ipa` 拖进 Sideloadly，填自己的免费 Apple ID，勾上 **Wi-Fi Refresh** 点 Start；
    - 在 iPad 开启「开发者模式」并信任证书后，打开「澄镜」扫码即可。
 2. **方式 2：AltStore（像应用商店一样一键安装与同 Wi-Fi 自动续期）**
@@ -181,9 +182,9 @@ curl -fsSL https://raw.githubusercontent.com/WuTong260/verra/main/scripts/instal
 **3. 会和我平时用的 Clash / Surge / Shadowrocket 等 VPN 冲突吗？**
 完全不冲突。澄镜不需要安装 Tailscale 或接管虚拟网卡，可以与你日常的代理软件和平共存。
 
-**4. iPad 扫码后一直卡在「正在连接」或超时怎么办？**
-- 如果用的是默认免费 `*.workers.dev`，请确认 **Mac 和 iPad 两边都开启了代理/VPN**（特别注意：iPad 开启开发者模式重启后 VPN 会自动断开，记得重新打开）。
-- 确认 Mac 顶部菜单栏能看到「澄镜」图标且显示在线。
+**4. iPad 扫码后一直卡在「正在连接」、超时，或在手机 5G 热点 / 公司校园网连不上怎么办？**
+- **信令阶段连不上**：如果用的是默认免费 `*.workers.dev`，请确认 **Mac 和 iPad 两边都开启了代理/VPN**（特别注意：iPad 开启开发者模式重启后 VPN 会自动断开，记得重新打开），并确认 Mac 顶部菜单栏能看到「澄镜」图标且显示在线。
+- **在 5G 热点 / 酒店 Wi-Fi / 公司校园网下直连超时**：这类网络往往会限制 WebRTC 点对点直连（对称 NAT 或防火墙限制）。打开 Mac 安装助手 **第 2 步「建专属通道」**，展开底部的 **「外网增强：配置免费 TURN」**，按 3 步指引在 Cloudflare 控制台（Realtime / Calls → TURN）创建免费 Key（每月自带 **1 TB 免费流量**，个人使用零费用）填入验证即可自动启用外网兜底。
 
 **5. 重装或覆盖 `Verra.app` 后，提示没有录屏或辅助功能权限怎么办？**
 打开 macOS **系统设置 → 隐私与安全性**，分别进入「录屏与系统录音」和「辅助功能」，选中列表里旧的「澄镜 / Verra」点左下角 **`-`** 删除，再点 **`+`** 重新选择 `/Applications/Verra.app` 即可。

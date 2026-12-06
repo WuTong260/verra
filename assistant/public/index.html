@@ -55,7 +55,7 @@
           </button>
         </div>
         <div class="sidebar-meta-row">
-          <div class="version-note" id="version-note">v0.17.0</div>
+          <div class="version-note" id="version-note">v0.18.0</div>
           <div class="lang-switch" role="group" aria-label="Language">
             <button type="button" class="lang-btn" data-set-lang="zh">中文</button>
             <button type="button" class="lang-btn" data-set-lang="en">EN</button>
@@ -162,6 +162,56 @@
               <span class="chev">›</span>
             </button>
           </div>
+
+          <details id="turn-panel" class="turn-card">
+            <summary class="turn-summary">
+              <span class="turn-summary-text" data-i18n-html="s1_turn_summary">
+                <strong>外网增强：</strong>配置免费 TURN（可选，解决手机热点/公司网络连不上）
+              </span>
+              <span class="turn-summary-right">
+                <span id="turn-status-pill" class="status-tag tag-muted" data-i18n="tag_turn_off">未开启</span>
+                <span class="turn-chev" aria-hidden="true">›</span>
+              </span>
+            </summary>
+
+            <div class="turn-body">
+              <div class="turn-guide">
+                <div class="turn-guide-head">
+                  <span class="turn-guide-title" data-i18n-html="s1_turn_guide_title">
+                    每月含 <strong>1 TB 免费流量</strong>，个人使用零费用
+                  </span>
+                  <button type="button" class="link-btn" data-open="cloudflare_turn" data-i18n="s1_turn_open_dash">
+                    打开 Cloudflare 控制台 ↗
+                  </button>
+                </div>
+                <ol class="clean-ol turn-ol">
+                  <li data-i18n-html="s1_turn_li1">打开 Cloudflare 控制台，左侧进入 <strong>Realtime / Calls → TURN</strong>。</li>
+                  <li data-i18n-html="s1_turn_li2">点击 <strong>Create / 创建 TURN Key</strong>，任意起名并保存。</li>
+                  <li data-i18n-html="s1_turn_li3">把生成的 <code>TURN Key ID</code> 和 <code>API Token</code> 贴到下方点击验证即可。</li>
+                </ol>
+              </div>
+
+              <div id="turn-active-banner" class="callout-strip strip-green hidden" style="margin-top:0;margin-bottom:12px;">
+                <span id="turn-active-text"></span>
+              </div>
+
+              <div class="turn-fields">
+                <div class="turn-field">
+                  <label class="field-label" for="turn-key-id" data-i18n="s1_turn_id_label">TURN Key ID</label>
+                  <input id="turn-key-id" class="input" type="text" autocomplete="off" spellcheck="false" data-i18n-placeholder="s1_turn_id_ph" placeholder="粘贴 TURN Key ID" />
+                </div>
+                <div class="turn-field">
+                  <label class="field-label" for="turn-api-token" data-i18n="s1_turn_token_label">TURN API Token（安全写入 Worker，本机不落盘明文）</label>
+                  <input id="turn-api-token" class="input" type="password" autocomplete="new-password" spellcheck="false" data-i18n-placeholder="s1_turn_token_ph" placeholder="粘贴 TURN API Token" />
+                </div>
+              </div>
+
+              <div class="btn-row" style="margin-top:12px;">
+                <button id="btn-turn-save" type="button" class="btn btn-sm btn-primary" data-i18n="s1_turn_save">验证并开启外网增强</button>
+                <button id="btn-turn-clear" type="button" class="btn btn-sm btn-danger-outline" disabled data-i18n="s1_turn_clear">关闭并清除</button>
+              </div>
+            </div>
+          </details>
         </div>
 
         <!-- STEP 2: Prepare Mac -->

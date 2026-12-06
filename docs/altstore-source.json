@@ -14,11 +14,21 @@
       "bundleIdentifier": "com.verra.ipad",
       "developerName": "Verra Contributors",
       "subtitle": "iPad 真全屏低延迟远程控制 Mac",
-      "localizedDescription": "澄镜 VerraPad 是一款专为无外接键盘 iPad 与 Apple Pencil Pro 打造的远程桌面客户端：\n- 彻底隐藏 iPadOS 顶部状态栏，自动适配 2× Retina 虚拟屏\n- 支持 Apple Pencil Pro 悬停、240Hz 压感、倾角、笔身旋转角与轻捏快捷栏\n- 支持 iPadOS 软键盘中文输入与内置常用 macOS 组合键胶囊\n- 与日常 VPN 和谐共存，无需 Tailscale，无需付费服务器",
+      "localizedDescription": "澄镜 VerraPad 是一款专为无外接键盘 iPad 与 Apple Pencil Pro 打造的远程桌面客户端：\n- 彻底隐藏 iPadOS 顶部状态栏，自动适配 2× Retina 虚拟屏\n- 支持 Apple Pencil Pro 悬停、240Hz 压感、倾角、笔身旋转角与轻捏快捷栏\n- 支持 iPadOS 软键盘中文输入与内置常用 macOS 组合键胶囊\n- 支持多显示器 Mac 一键快速切换与跨屏零坐标偏移\n- 与日常 VPN 和谐共存，支持免费 Cloudflare Realtime TURN 外网增强",
       "iconURL": "https://raw.githubusercontent.com/WuTong260/verra/main/web/icon-512.png",
       "tintColor": "#0EA5E9",
       "category": "utilities",
       "versions": [
+        {
+          "version": "0.18.0",
+          "buildVersion": "4",
+          "date": "2026-12-06T08:31:59Z",
+          "localizedDescription": "Verra (澄镜) v0.18.0: Multi-display quick switching (toolbar + settings picker) with zero-offset cursor/touch sync, plus staged connection timeout diagnostics with free Cloudflare Realtime TURN guidance.",
+          "downloadURL": "https://github.com/WuTong260/verra/releases/download/v0.18.0/VerraPad-0.18.0-unsigned.ipa",
+          "size": 6171690,
+          "sha256": "eeb894504f13ae0e76f0752f7fa35554e37af671b96aa3347a5dac8c5637ae25",
+          "minOSVersion": "17.0"
+        },
         {
           "version": "0.17.0",
           "buildVersion": "3",

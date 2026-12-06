@@ -32,6 +32,20 @@ public struct ICEServerConfig: Codable, Equatable, Sendable {
 public struct SignalHello: Equatable, Sendable {
     public let online: Bool
     public let iceServers: [ICEServerConfig]
+
+    public init(online: Bool, iceServers: [ICEServerConfig]) {
+        self.online = online
+        self.iceServers = iceServers
+    }
+
+    public var hasTurnServer: Bool {
+        iceServers.contains { server in
+            server.urls.contains { url in
+                let lower = url.lowercased()
+                return lower.hasPrefix("turn:") || lower.hasPrefix("turns:")
+            }
+        }
+    }
 }
 
 public struct SignalAnswer: Equatable, Sendable {
@@ -42,7 +56,11 @@ public struct SignalAnswer: Equatable, Sendable {
 public enum SignalingError: LocalizedError, Equatable, Sendable {
     case invalidRelayURL
     case invalidHostKey
+    case signalingUnreachable
     case hostOffline
+    case hostUnresponsive
+    case p2pBlockedWithoutTurn
+    case turnConnectionUnstable
     case unexpectedResponse(String)
     case remoteError(String)
     case signatureVerificationFailed
@@ -50,13 +68,43 @@ public enum SignalingError: LocalizedError, Equatable, Sendable {
 
     public var errorDescription: String? {
         switch self {
-        case .invalidRelayURL: return VerraL10n.tr("中继服务器地址无效", "Invalid relay URL")
-        case .invalidHostKey: return VerraL10n.tr("Mac 主机公钥格式无效", "Invalid Mac host public key")
-        case .hostOffline: return VerraL10n.tr("目标 Mac 当前离线，或未开启远程访问", "This Mac is offline or remote access is turned off")
-        case let .unexpectedResponse(msg): return VerraL10n.tr("澄镜信令服务响应异常：\(msg)", "Unexpected Verra signaling response: \(msg)")
-        case let .remoteError(msg): return msg
-        case .signatureVerificationFailed: return VerraL10n.tr("无法验证目标 Mac 的身份签名，已中止连接", "Could not verify the Mac's identity signature; connection aborted")
-        case .timedOut: return VerraL10n.tr("等待 Mac 响应超时", "Timed out waiting for the Mac to respond")
+        case .invalidRelayURL:
+            return VerraL10n.tr("中继服务器地址无效", "Invalid relay URL")
+        case .invalidHostKey:
+            return VerraL10n.tr("Mac 主机公钥格式无效", "Invalid Mac host public key")
+        case .signalingUnreachable:
+            return VerraL10n.tr(
+                "无法连接专属通道，请检查网络或确认 Mac 与 iPad 的代理/VPN 已开启（注意：iPad 开启开发者模式重启后 VPN 会自动断开）",
+                "Unable to reach your private relay. Check your network and make sure VPN/proxy is enabled on both Mac and iPad (note: enabling Developer Mode reboots iPad and turns off VPN)."
+            )
+        case .hostOffline:
+            return VerraL10n.tr(
+                "目标 Mac 当前不在线，请确认 Mac 顶部菜单栏「澄镜 / Verra」处于在线状态",
+                "Your Mac is currently offline. Please confirm Verra is running and online in your Mac's menu bar."
+            )
+        case .hostUnresponsive:
+            return VerraL10n.tr(
+                "已连上专属通道，但 Mac 未响应连接请求，请确认 Mac 顶部菜单栏「澄镜 / Verra」处于在线状态",
+                "Connected to relay, but your Mac did not respond. Please confirm Verra is running and online in your Mac's menu bar."
+            )
+        case .p2pBlockedWithoutTurn:
+            return VerraL10n.tr(
+                "当前网络可能限制了点对点直连（常见于 5G 热点或公司/校园网）。建议在 Mac 安装助手第 2 步开启免费的「外网增强（TURN）」",
+                "Your current network may block direct peer-to-peer connections (common on 5G hotspots or corporate/campus Wi-Fi). Enable the free \"Remote Boost (TURN)\" option in Step 2 of the Mac Setup Assistant."
+            )
+        case .turnConnectionUnstable:
+            return VerraL10n.tr(
+                "当前网络波动，正在通过外网增强通道重试连接…",
+                "Network is unstable. Retrying connection over TURN relay…"
+            )
+        case let .unexpectedResponse(msg):
+            return VerraL10n.tr("澄镜信令服务响应异常：\(msg)", "Unexpected Verra signaling response: \(msg)")
+        case let .remoteError(msg):
+            return msg
+        case .signatureVerificationFailed:
+            return VerraL10n.tr("无法验证目标 Mac 的身份签名，已中止连接", "Could not verify the Mac's identity signature; connection aborted")
+        case .timedOut:
+            return VerraL10n.tr("等待 Mac 响应超时", "Timed out waiting for the Mac to respond")
         }
     }
 }
@@ -154,7 +202,17 @@ public final class SignalingSession: @unchecked Sendable {
     }
 
     public func receiveHello(timeoutSeconds: Double = 12.0) async throws -> SignalHello {
-        let json = try await receiveJSON(timeoutSeconds: timeoutSeconds)
+        let json: [String: Any]
+        do {
+            json = try await receiveJSON(timeoutSeconds: timeoutSeconds)
+        } catch let sigErr as SignalingError {
+            if sigErr == .timedOut {
+                throw SignalingError.signalingUnreachable
+            }
+            throw sigErr
+        } catch {
+            throw SignalingError.signalingUnreachable
+        }
         guard json["t"] as? String == "hello" else {
             throw SignalingError.unexpectedResponse(VerraL10n.tr("未收到 hello", "Missing hello frame"))
         }
@@ -179,12 +237,29 @@ public final class SignalingSession: @unchecked Sendable {
         guard let text = String(data: payload, encoding: .utf8) else {
             throw SignalingError.unexpectedResponse(VerraL10n.tr("无法编码 offer", "Failed to encode offer"))
         }
-        try await task.send(.string(text))
+        do {
+            try await task.send(.string(text))
+        } catch {
+            throw SignalingError.signalingUnreachable
+        }
 
-        let reply = try await receiveJSON(timeoutSeconds: timeoutSeconds)
+        let reply: [String: Any]
+        do {
+            reply = try await receiveJSON(timeoutSeconds: timeoutSeconds)
+        } catch let sigErr as SignalingError {
+            if sigErr == .timedOut {
+                throw SignalingError.hostUnresponsive
+            }
+            throw sigErr
+        } catch {
+            throw SignalingError.signalingUnreachable
+        }
         let type = reply["t"] as? String ?? ""
         if type == "error" {
             let msg = reply["msg"] as? String ?? VerraL10n.tr("主机拒绝了连接请求", "The Mac rejected the connection")
+            if msg.lowercased().contains("offline") {
+                throw SignalingError.hostOffline
+            }
             throw SignalingError.remoteError(msg)
         }
         guard type == "answer",

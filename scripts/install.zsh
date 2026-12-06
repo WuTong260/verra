@@ -5,7 +5,7 @@ set -euo pipefail
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/WuTong260/verra/main/scripts/install.zsh | zsh
 
-VERSION="${VERRA_VERSION:-0.17.0}"
+VERSION="${VERRA_VERSION:-0.18.0}"
 REPO="${VERRA_GITHUB_REPO:-WuTong260/verra}"
 BUNDLE_NAME="Verra-Release-Bundle-${VERSION}-arm64.zip"
 BUNDLE_URL="${VERRA_BUNDLE_URL:-https://github.com/${REPO}/releases/download/v${VERSION}/${BUNDLE_NAME}}"

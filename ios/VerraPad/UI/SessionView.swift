@@ -182,6 +182,10 @@ struct SessionView: View {
                 }
                 .buttonStyle(.bordered)
 
+                if controller.hasMultipleDisplays {
+                    displaySwitcherControl
+                }
+
                 Button {
                     showSettings = true
                 } label: {
@@ -217,6 +221,58 @@ struct SessionView: View {
                 .stroke(Color.white.opacity(0.14), lineWidth: 1)
         )
         .padding(.horizontal, 12)
+    }
+
+    @ViewBuilder
+    private var displaySwitcherControl: some View {
+        let sorted = controller.sortedDisplays
+        let currentNum = (controller.activeDisplayIndex ?? 0) + 1
+        let total = sorted.count
+        let badge = VerraL10n.tr("屏 \(currentNum)/\(total)", "Display \(currentNum)/\(total)")
+
+        if total == 2 {
+            Menu {
+                displayMenuItems(sorted)
+            } label: {
+                Label(badge, systemImage: "rectangle.on.rectangle")
+                    .font(.caption.weight(.medium))
+            } primaryAction: {
+                controller.cycleNextDisplay()
+            }
+            .buttonStyle(.bordered)
+            .tint(.cyan)
+        } else {
+            Menu {
+                displayMenuItems(sorted)
+                Divider()
+                Button {
+                    controller.cycleNextDisplay()
+                } label: {
+                    Label(VerraL10n.tr("切换下一屏", "Next Display"), systemImage: "arrow.triangle.2.circlepath")
+                }
+            } label: {
+                Label(badge, systemImage: "rectangle.on.rectangle")
+                    .font(.caption.weight(.medium))
+            }
+            .buttonStyle(.bordered)
+            .tint(.cyan)
+        }
+    }
+
+    @ViewBuilder
+    private func displayMenuItems(_ sorted: [DisplayInfo]) -> some View {
+        ForEach(sorted) { display in
+            let title = "\(DisplayPickerHelper.label(for: display, in: sorted)) (\(DisplayPickerHelper.resolutionText(for: display)))"
+            Button {
+                controller.selectDisplay(display.id)
+            } label: {
+                if display.id == controller.activeDisplayId {
+                    Label(title, systemImage: "checkmark")
+                } else {
+                    Text(title)
+                }
+            }
+        }
     }
 
     private var hudPill: some View {
@@ -305,6 +361,38 @@ struct SessionView: View {
                         Text(VerraL10n.tr("作为 Mac 第二块扩展屏", "Extend as Second Display")).tag(DisplayMode.extend)
                     }
                     .pickerStyle(.inline)
+                }
+
+                if controller.hasMultipleDisplays {
+                    Section(VerraL10n.tr("选择显示器", "Select Display")) {
+                        let sorted = controller.sortedDisplays
+                        ForEach(sorted) { display in
+                            Button {
+                                controller.selectDisplay(display.id)
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: display.builtin ? "laptopcomputer" : "display")
+                                        .foregroundStyle(display.id == controller.activeDisplayId ? .cyan : .secondary)
+                                        .frame(width: 22)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(DisplayPickerHelper.label(for: display, in: sorted))
+                                            .foregroundStyle(.primary)
+                                        Text(DisplayPickerHelper.detailText(for: display))
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    if display.id == controller.activeDisplayId {
+                                        Image(systemName: "checkmark")
+                                            .font(.footnote.weight(.semibold))
+                                            .foregroundStyle(.cyan)
+                                    }
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
                 }
 
                 Section(VerraL10n.tr("触控与 Apple Pencil Pro", "Touch & Apple Pencil Pro")) {

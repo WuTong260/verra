@@ -24,6 +24,30 @@ export function fromB64url(text) {
   return Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 }
 
+export function hasTurnServer(iceServers) {
+  return (iceServers ?? []).some((s) =>
+    [].concat(s?.urls ?? []).some((u) => /^turns?:/i.test(String(u)))
+  );
+}
+
+export function diagnosticForStage(stage, { hasTurn = false } = {}) {
+  if (stage === 'signaling') {
+    return 'Unable to reach your private relay. Check your network and make sure VPN/proxy is enabled on both Mac and iPad (note: enabling Developer Mode reboots iPad and turns off VPN).';
+  }
+  if (stage === 'offline') {
+    return 'Your Mac is currently offline. Please confirm Verra is running and online in your Mac’s menu bar.';
+  }
+  if (stage === 'answer') {
+    return 'Connected to relay, but your Mac did not respond. Please confirm Verra is running and online in your Mac’s menu bar.';
+  }
+  if (stage === 'ice') {
+    return hasTurn
+      ? 'Network is unstable. Retrying connection over TURN relay.'
+      : 'Your current network may block direct peer-to-peer connections (common on 5G hotspots or corporate/campus Wi-Fi). Enable the free "Remote Boost (TURN)" option in Step 2 of the Mac Setup Assistant.';
+  }
+  return 'Connection failed.';
+}
+
 /** The introducer's id for a host: the first 16 bytes of SHA-256 of its public key. */
 export async function hostIdFor(hostKey) {
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', fromB64url(hostKey)));
@@ -179,22 +203,23 @@ export function serveRtc({ port, hostKey, signalUrl, log, onVideo = () => {}, on
     let wake;
     ws.onmessage = ({ data }) => { inbox.push(JSON.parse(data)); wake?.(); };
     const closed = new Promise((resolve) => { ws.onclose = ws.onerror = () => { resolve(); wake?.(); }; });
-    const next = async (timeoutMs) => {
+    const next = async (timeoutMs, stage) => {
       const deadline = Date.now() + timeoutMs;
       while (!inbox.length) {
-        if (ws.readyState >= WebSocket.CLOSING) throw new Error('Unable to reach Verra signaling service');
-        if (Date.now() > deadline) throw new Error('the computer didn’t answer');
+        if (ws.readyState >= WebSocket.CLOSING) throw new Error(diagnosticForStage('signaling'));
+        if (Date.now() > deadline) throw new Error(diagnosticForStage(stage));
         await Promise.race([new Promise((r) => { wake = r; }), closed, sleep(deadline - Date.now())]);
       }
       return inbox.shift();
     };
     try {
-      const hello = await next(10_000);
+      const hello = await next(10_000, 'signaling');
       if (hello.t !== 'hello') throw new Error('Unexpected response from Verra signaling service');
-      if (!hello.online) throw new Error('This computer is offline, or remote access is turned off on it.');
+      if (!hello.online) throw new Error(diagnosticForStage('offline'));
       stillWanted();
       const local = ['localhost', '127.0.0.1'].includes(new URL(signalUrl, globalThis.location?.href).hostname);
       const iceServers = local ? [] : [{ urls: STUN }, ...(hello.iceServers ?? [])];
+      const hasTurn = hasTurnServer(iceServers);
       const pc = new RTCPeerConnection({ iceServers });
       session = { gen, pc, channels: new Map(), senders: new Map() };
       const s = session;
@@ -242,9 +267,12 @@ export function serveRtc({ port, hostKey, signalUrl, log, onVideo = () => {}, on
       const tGathered = performance.now();
       const offer = bundledCandidates(pc.localDescription.sdp);
       ws.send(JSON.stringify({ t: 'offer', sdp: offer }));
-      const reply = await next(15_000);
+      const reply = await next(15_000, 'answer');
       const tAnswered = performance.now();
-      if (reply.t === 'error') throw new Error(reply.msg);
+      if (reply.t === 'error') {
+        if (/offline/i.test(reply.msg || '')) throw new Error(diagnosticForStage('offline'));
+        throw new Error(reply.msg);
+      }
       if (reply.t !== 'answer') throw new Error('Unexpected response from Verra signaling service');
       if (!(await verifyAnswer(hostKey, offer, reply.sdp, reply.sig))) {
         throw new Error("Couldn't verify this computer's identity; not connecting.");
@@ -253,7 +281,7 @@ export function serveRtc({ port, hostKey, signalUrl, log, onVideo = () => {}, on
       stillWanted();
       onMode(transceivers.some((t) => t.currentDirection === 'recvonly'));
       ws.close();
-      await opened(pc, dgram);
+      await opened(pc, dgram, hasTurn);
       log('info', 'remote: connected', {
         relay: await usesRelay(pc),
         gatherMs: Math.round(tGathered - t0),
@@ -344,12 +372,13 @@ function gathered(pc) {
   ]);
 }
 
-function opened(pc, channel) {
+function opened(pc, channel, hasTurn = false) {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Couldn’t make a direct connection to this computer.')), CONNECT_TIMEOUT_MS);
+    const errMsg = diagnosticForStage('ice', { hasTurn });
+    const timer = setTimeout(() => reject(new Error(errMsg)), CONNECT_TIMEOUT_MS);
     const check = () => {
       if (channel.readyState === 'open') { clearTimeout(timer); resolve(); }
-      else if (['failed', 'closed'].includes(pc.connectionState)) { clearTimeout(timer); reject(new Error('Couldn’t make a direct connection to this computer.')); }
+      else if (['failed', 'closed'].includes(pc.connectionState)) { clearTimeout(timer); reject(new Error(errMsg)); }
     };
     channel.addEventListener('open', check);
     pc.addEventListener('connectionstatechange', check);

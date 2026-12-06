@@ -53,6 +53,7 @@ final class WebRTCSession: NSObject, @unchecked Sendable {
     private var controlOutboundQueue: [Data] = []
     private var inputOutboundQueue: [Data] = []
     private var inputHeaderSent = false
+    private var hasTurnServer = false
     private var isClosed = false
 
     // Rolling stats baseline for delta FPS / Mbps calculation
@@ -77,6 +78,7 @@ final class WebRTCSession: NSObject, @unchecked Sendable {
             sig.close()
             throw SignalingError.hostOffline
         }
+        self.hasTurnServer = hello.hasTurnServer
 
         delegate?.webrtcDidUpdateStage(VerraL10n.tr("2/5 正在初始化视频通道…", "2/5 Initializing video pipeline…"))
         let config = RTCConfiguration()
@@ -411,7 +413,8 @@ final class WebRTCSession: NSObject, @unchecked Sendable {
                 self.queue.asyncAfter(deadline: .now() + timeoutSeconds) { [weak self] in
                     guard let self, let pending = self.dataChannelOpenContinuation else { return }
                     self.dataChannelOpenContinuation = nil
-                    pending.resume(throwing: SignalingError.timedOut)
+                    let err: SignalingError = self.hasTurnServer ? .turnConnectionUnstable : .p2pBlockedWithoutTurn
+                    pending.resume(throwing: err)
                 }
             }
         }
@@ -443,7 +446,8 @@ extension WebRTCSession: RTCPeerConnectionDelegate {
                 guard let self else { return }
                 if let cont = self.dataChannelOpenContinuation {
                     self.dataChannelOpenContinuation = nil
-                    cont.resume(throwing: SignalingError.remoteError(VerraL10n.tr("无法与目标 Mac 建立直连", "Could not establish direct peer connection")))
+                    let err: SignalingError = self.hasTurnServer ? .turnConnectionUnstable : .p2pBlockedWithoutTurn
+                    cont.resume(throwing: err)
                 }
                 if !self.isClosed {
                     self.isClosed = true

@@ -242,7 +242,7 @@ struct HostListView: View {
         NavigationStack {
             List {
                 Section(VerraL10n.tr("关于澄镜 Verra", "About Verra")) {
-                    LabeledContent(VerraL10n.tr("版本", "Version"), value: VerraL10n.tr("0.17.0 (原生 iPad 客户端)", "0.17.0 (Native iPad Client)"))
+                    LabeledContent(VerraL10n.tr("版本", "Version"), value: VerraL10n.tr("0.18.0 (原生 iPad 客户端)", "0.18.0 (Native iPad Client)"))
                     LabeledContent("Bundle ID", value: "com.verra.ipad")
                     LabeledContent(VerraL10n.tr("协议兼容", "Protocol"), value: "verra-proto / WebRTC H.264 RTP")
                 }
