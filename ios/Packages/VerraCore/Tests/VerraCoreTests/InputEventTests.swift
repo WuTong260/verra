@@ -50,7 +50,7 @@ final class InputEventTests: XCTestCase {
         let events = InputEvent.textEvents(for: "é!")
         XCTAssertEqual(events.count, 1)
         let bytes = Array(events[0].encode())
-        XCTAssertEqual(Array(bytes.prefix(5)), [12, 0x80 | 3, 0xC3, 0xA9, 0x21])
+        XCTAssertEqual(Array(bytes.prefix(5)), [12, UInt8(0x80 | 3), 0xC3, 0xA9, 0x21])
         XCTAssertTrue(bytes.dropFirst(5).allSatisfy { $0 == 0 })
         XCTAssertTrue(InputEvent.textEvents(for: "").isEmpty)
 
