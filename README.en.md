@@ -1,8 +1,20 @@
+<div align="center">
+
+<img src="docs/assets/social-preview.png" alt="Verra — Zero-Cost, Private Remote Desktop for iPad & Apple Silicon Mac" width="100%" />
+
 # Verra (澄镜)
 
 [简体中文](README.md) | **English**
 
+[![Release](https://img.shields.io/github/v/release/WuTong260/verra?color=0ea5e9&label=Release)](https://github.com/WuTong260/verra/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-22c55e.svg)](LICENSE)
+[![macOS](https://img.shields.io/badge/macOS-14%2B%20Apple%20Silicon-111827?logo=apple&logoColor=white)](#supported-devices--prerequisites)
+[![iPadOS](https://img.shields.io/badge/iPadOS-17%2B%20%2F%20PWA-0284c7?logo=apple&logoColor=white)](#supported-devices--prerequisites)
+[![Cloudflare Workers](https://img.shields.io/badge/Signaling-Cloudflare%20Free%20Tier-f97316?logo=cloudflare&logoColor=white)](#architecture--privacy)
+
 **A free, private, open-source low-latency remote desktop built for iPad and Apple Silicon Macs.**
+
+</div>
 
 Every user deploys their own lightweight signaling channel on their own free Cloudflare account, while video, audio, and input travel directly peer-to-peer between your Mac and iPad. It coexists cleanly with your everyday VPN — **no VPS bill, no Tailscale required, and no $99 Apple Developer account needed**. A standalone native macOS **Setup Assistant** walks you through the entire setup in about 3 minutes.
 
@@ -94,6 +106,17 @@ The script downloads the release bundle, unzips it, clears macOS quarantine flag
 ---
 
 ## 5-Step Setup Assistant Walkthrough
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/setup-assistant-welcome.png" alt="Verra Setup Assistant Welcome" /></td>
+    <td width="50%"><img src="docs/assets/setup-assistant-ipad.png" alt="Verra Setup Assistant iPad Route Picker" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Standalone native macOS wizard (~3 minutes, zero CLI fuss)</sub></td>
+    <td align="center"><sub>Pick 30-second Safari PWA or native true-fullscreen VerraPad</sub></td>
+  </tr>
+</table>
 
 Follow the 5 sequential steps in the left sidebar (the Next button automatically activates once the current step is complete):
 

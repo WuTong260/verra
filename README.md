@@ -1,8 +1,20 @@
+<div align="center">
+
+<img src="docs/assets/social-preview.png" alt="澄镜 Verra — 免费、私密的 iPad 与 Apple Silicon Mac 远程桌面" width="100%" />
+
 # 澄镜 (Verra)
 
 **简体中文** | [English](README.en.md)
 
+[![Release](https://img.shields.io/github/v/release/WuTong260/verra?color=0ea5e9&label=Release)](https://github.com/WuTong260/verra/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-22c55e.svg)](LICENSE)
+[![macOS](https://img.shields.io/badge/macOS-14%2B%20Apple%20Silicon-111827?logo=apple&logoColor=white)](#适配机型与安装前准备)
+[![iPadOS](https://img.shields.io/badge/iPadOS-17%2B%20%2F%20PWA-0284c7?logo=apple&logoColor=white)](#适配机型与安装前准备)
+[![Cloudflare Workers](https://img.shields.io/badge/Signaling-Cloudflare%20Free%20Tier-f97316?logo=cloudflare&logoColor=white)](#工作原理与隐私安全)
+
 **免费、私密、为 iPad 与 Apple Silicon Mac 打造的开源低延迟远程桌面。**
+
+</div>
 
 每位使用者都用自己的免费 Cloudflare 账号建立专属连接通道，视频画面在 Mac 与 iPad 之间端到端直传，与日常 VPN 和谐共存——**不用买服务器、不用装 Tailscale、也不用买 99 美元苹果开发者账号**，通过独立图形化窗口 **「澄镜安装助手」** 大约 3 分钟即可完成全部配置。
 
@@ -93,6 +105,17 @@ curl -fsSL https://raw.githubusercontent.com/WuTong260/verra/main/scripts/instal
 ---
 
 ## 「澄镜安装助手」5 步流程预览
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/setup-assistant-welcome.png" alt="澄镜安装助手欢迎页" /></td>
+    <td width="50%"><img src="docs/assets/setup-assistant-ipad.png" alt="澄镜安装助手 iPad 双路线选择" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>独立原生窗口：零命令行门槛，3 分钟顺步配置</sub></td>
+    <td align="center"><sub>iPad 端自由二选一：30 秒 Safari 桌面版 / 原生真全屏版</sub></td>
+  </tr>
+</table>
 
 打开独立窗口后，只需按左侧 5 步依次点选（当前步骤完成后，右下角「下一步」按钮会自动亮起）：
 
