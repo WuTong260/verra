@@ -1,219 +1,221 @@
 <div align="center">
 
-<img src="docs/assets/social-preview.png" alt="澄镜 Verra — 免费、私密的 iPad 与 Apple Silicon Mac 远程桌面" width="100%" />
+<img src="docs/assets/social-preview-en.png" alt="Verra — Free, Private Remote Desktop for iPad & Apple Silicon Mac" width="100%" />
 
-# 澄镜 (Verra)
+# Verra (澄镜)
 
-**简体中文** | [English](README.en.md)
+**English** | [简体中文](README.zh-CN.md)
 
 [![CI](https://github.com/WuTong260/verra/actions/workflows/ci.yml/badge.svg)](https://github.com/WuTong260/verra/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/WuTong260/verra?color=0ea5e9&label=Release)](https://github.com/WuTong260/verra/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22c55e.svg)](LICENSE)
-[![macOS](https://img.shields.io/badge/macOS-14%2B%20Apple%20Silicon-111827?logo=apple&logoColor=white)](#适配机型与安装前准备)
-[![iPadOS](https://img.shields.io/badge/iPadOS-17%2B%20%2F%20PWA-0284c7?logo=apple&logoColor=white)](#适配机型与安装前准备)
-[![Cloudflare Workers](https://img.shields.io/badge/Signaling-Cloudflare%20Free%20Tier-f97316?logo=cloudflare&logoColor=white)](#工作原理与隐私安全)
+[![macOS](https://img.shields.io/badge/macOS-14%2B%20Apple%20Silicon-111827?logo=apple&logoColor=white)](#supported-devices--prerequisites)
+[![iPadOS](https://img.shields.io/badge/iPadOS-17%2B%20%2F%20PWA-0284c7?logo=apple&logoColor=white)](#supported-devices--prerequisites)
+[![Cloudflare Workers](https://img.shields.io/badge/Signaling-Cloudflare%20Free%20Tier-f97316?logo=cloudflare&logoColor=white)](#architecture--privacy)
 
-**免费、私密、为 iPad 与 Apple Silicon Mac 打造的开源低延迟远程桌面。**
+**A free, private, open-source low-latency remote desktop built for iPad and Apple Silicon Macs.**
 
 </div>
 
-每位使用者都用自己的免费 Cloudflare 账号建立专属连接通道，视频画面在 Mac 与 iPad 之间端到端直传，与日常 VPN 和谐共存——**不用买服务器、不用装 Tailscale、也不用买 99 美元苹果开发者账号**，通过独立图形化窗口 **「澄镜安装助手」** 大约 3 分钟即可完成全部配置。
+Every user deploys their own lightweight signaling channel on their own free Cloudflare account, while video, audio, and input travel directly peer-to-peer between your Mac and iPad. It coexists cleanly with your everyday VPN — **no VPS bill, no Tailscale required, and no $99 Apple Developer account needed**. A standalone native macOS **Setup Assistant** walks you through the entire setup in about 3 minutes.
+
+> [!TIP]
+> **Full Bilingual UI (English & Simplified Chinese)**
+> Every part of Verra — Setup Assistant, macOS host menu bar & settings, native iPad `VerraPad`, Safari PWA, and one-line installer — automatically matches your macOS / iPadOS system language, with an instant `中文 / EN` toggle built into the Setup Assistant.
 
 > [!IMPORTANT]
-> **国内网络使用提醒**
-> 使用 Cloudflare 免费自带的 `*.workers.dev` 网址时，中国大陆网络下需保持 Mac 和 iPad 的日常 VPN / 代理开启（与 Clash / Surge / Shadowrocket 等完全兼容、不冲突）。如果你有托管在 Cloudflare 的自有域名，可在助手里一键绑定自定义域名，实现国内不开 VPN 直连。
+> **Network Note for Mainland China**
+> When using Cloudflare's default free `*.workers.dev` subdomain, keep your regular VPN / proxy enabled on both your Mac and iPad (fully compatible with Clash, Surge, Shadowrocket, etc.). If you own a domain managed on Cloudflare, you can bind a custom domain directly inside the Setup Assistant for direct access without a VPN.
 
 ---
 
-## 目录
+## Table of Contents
 
-- [为什么选择澄镜](#为什么选择澄镜)
-- [工作原理与隐私安全](#工作原理与隐私安全)
-- [适配机型与安装前准备](#适配机型与安装前准备)
-- [3 分钟快速开始](#3-分钟快速开始)
-- [「澄镜安装助手」5 步流程预览](#澄镜安装助手5-步流程预览)
-- [iPad 端两种路线详解](#ipad-端两种路线详解)
-- [常见问题（FAQ）](#常见问题faq)
-- [仓库结构与开发者构建](#仓库结构与开发者构建)
-- [开源许可与致谢](#开源许可与致谢)
-
----
-
-## 为什么选择澄镜
-
-- **全程零成本自托管**：借用全球知名平台 Cloudflare 的免费额度（每天 10 万次请求，个人使用根本用不完、无需绑定银行卡），没有云服务器月租。
-- **画面私密点对点直传**：Cloudflare 仅帮你的 Mac 和 iPad 互相找到对方，**绝不经过、也不保存你的电脑屏幕画面**；所有配对通行证只存在你自己的两台设备里。
-- **专为无外接键盘 iPad 与 Apple Pencil Pro 打磨**：
-  - 自动创建匹配 iPad 物理分辨率的 **2× Retina HiDPI 虚拟屏**（无屏 Mac mini 也能直接点亮高清画面）；
-  - 原生版支持 **100% 隐藏顶部状态栏真全屏**、Apple Pencil Pro **240Hz 悬停预览 / 压感 / 倾角 / 笔身旋转角 / 轻捏呼出快捷栏**；
-  - 支持「直点 / 触控板」双触控模式、iPadOS 软键盘中文拼音 / 听写直通，以及内置常用 macOS 组合键胶囊（`Esc`、`⌘C`、`⌘V`、`⌘Z`、`⌘Tab`、`⌘Space` 等）。
-- **傻瓜式独立安装助手**：不是命令行折腾工具，而是原生 macOS 图形化向导窗口（支持拖动、置顶对照浏览器操作，每一步按顺序完成后自动解锁下一步，关闭窗口即自动退出不留后台进程）。
+- [Why Verra](#why-verra)
+- [Architecture & Privacy](#architecture--privacy)
+- [Supported Devices & Prerequisites](#supported-devices--prerequisites)
+- [3-Minute Quick Start](#3-minute-quick-start)
+- [5-Step Setup Assistant Walkthrough](#5-step-setup-assistant-walkthrough)
+- [Two iPad Client Routes](#two-ipad-client-routes)
+- [FAQ](#faq)
+- [Repository Structure & Building from Source](#repository-structure--building-from-source)
+- [License & Acknowledgements](#license--acknowledgements)
 
 ---
 
-## 工作原理与隐私安全
+## Why Verra
+
+- **Zero-Cost Self-Hosting**: Runs on Cloudflare Workers Free Tier (100,000 requests/day, no credit card required) with no monthly server rental.
+- **Private Peer-to-Peer Streaming**: Cloudflare only helps your Mac and iPad discover each other; **your screen never passes through or gets stored on Cloudflare or any third-party server**. Pairing passes live exclusively on your own two devices.
+- **Tailored for Keyboard-Less iPads & Apple Pencil Pro**:
+  - Automatically creates a **2× Retina HiDPI virtual display** matching your iPad's exact physical resolution (works great on headless Mac minis);
+  - Native iPad client delivers **100% true fullscreen with no status bar**, plus **240Hz Apple Pencil Pro hover, pressure, tilt, barrel roll, and squeeze quick-bar**;
+  - Includes Direct Touch & Trackpad modes, native iPadOS soft-keyboard IME pass-through, and a floating macOS shortcut capsule (`Esc`, `⌘C`, `⌘V`, `⌘Z`, `⌘Tab`, `⌘Space`, etc.).
+- **Standalone Native macOS Setup Assistant**: A clean native window (movable, resizable, optional Always-on-Top toggle, Dock reopen support) with sequential step gating. Closing the window cleanly stops its local helper process with zero background leftovers.
+
+---
+
+## Architecture & Privacy
 
 ```mermaid
 flowchart LR
-  iPad["你的 iPad (Safari PWA 或 原生 VerraPad)"]
-  CF["你自己的免费 Cloudflare Worker (仅做握手找人，不经画面)"]
-  Mac["你的 Mac (Verra.app 硬件编码与虚拟屏)"]
+  iPad["Your iPad (Safari PWA or Native VerraPad)"]
+  CF["Your Own Free Cloudflare Worker (Signaling handshake only, no video)"]
+  Mac["Your Mac (Verra.app hardware encoding & HiDPI virtual display)"]
 
-  iPad <-->|"1. 加密握手交换地址"| CF
-  Mac <-->|"1. 加密握手交换地址"| CF
-  iPad <==>|"2. WebRTC 端到端加密直传高清画面/音频/触控"| Mac
+  iPad <-->|"1. Signed WebRTC signaling handshake"| CF
+  Mac <-->|"1. Signed WebRTC signaling handshake"| CF
+  iPad <==>|"2. End-to-end encrypted P2P video, audio & input"| Mac
 ```
 
-- **完全隔离**：每个人的信令通道都部署在**他自己的 Cloudflare 账号**下，不经过任何作者或第三方公共服务器。
-- **授权透明**：安装助手通过 Cloudflare 官方 OAuth 网页授权部署，**看不到、也不保存你的 Cloudflare 账号密码**。
-- **开源可查**：一键引导脚本 [scripts/install.zsh](scripts/install.zsh)、安装助手源码 [assistant/](assistant/) 与极简中继源码 [relay/](relay/) 全部公开透明，可先审阅再运行。
+- **Per-User Isolation**: Every user deploys to their own free Cloudflare account — nothing is shared with the author or any public relay.
+- **Zero Password Handling**: Cloudflare deployment uses official browser OAuth (`wrangler`); the Setup Assistant never sees or stores your Cloudflare password.
+- **Fully Auditable**: The one-liner bootstrapper ([scripts/install.zsh](scripts/install.zsh)), Setup Assistant ([assistant/](assistant/)), and ~285-line Worker ([relay/](relay/)) are 100% open source.
 
 ---
 
-## 适配机型与安装前准备
+## Supported Devices & Prerequisites
 
-| 端侧 | 适配范围 | 说明 |
+| Component | Compatibility | Notes |
 |---|---|---|
-| **被控 Mac** | **Apple Silicon（M1 / M2 / M3 / M4 全系）**<br>最低声明 `macOS 13.0`，推荐 **`macOS 14` 及以上** | 覆盖 Mac mini / MacBook Air / MacBook Pro / iMac / Mac Studio / Mac Pro（无屏 Mac mini 自动创建 2× Retina HiDPI 虚拟屏）。**暂不支持 Intel Mac（x86_64）、Windows 或 Linux 主机**。 |
-| **原生 iPad App<br>（路线 B：`VerraPad`）** | **仅限 iPad，`iPadOS 17.0` 及以上**（无需外接键盘） | 覆盖所有可升级 iPadOS 17+ 的机型：iPad Pro 12.9"（第 2 代及更新）/ 10.5" / 11" 全系、iPad Air（第 3 代及更新）、iPad（第 6 代及更新）、iPad mini（第 5 代及更新）。暂不支持安装到 iPhone。 |
-| **浏览器 PWA<br>（路线 A：兜底与跨端）** | 支持 WebRTC 的现代浏览器 | 停留在 **iPadOS 15 / 16** 的老款 iPad 仍可用路线 A 正常连入；**iPhone、另一台 Mac、Windows / Android 浏览器**也可直接打开配对链接应急使用（手势与布局优先针对 iPad 横屏优化）。 |
-| **Apple Pencil 阶梯支持** | 无笔 / 普通 Pencil / Apple Pencil Pro | 无笔纯触控完全可用；普通 Pencil（1代 / 2代 / USB-C）支持压感与倾角（支持悬停的机型可用 240Hz 悬停预览）；**Apple Pencil Pro**（需 iPadOS 17.5+）额外支持笔身旋转角与轻捏呼出快捷栏。 |
-| **免费邮箱** | 任意常用邮箱 | 用于注册免费 Cloudflare 账号（**不需要信用卡或银行卡**）。 |
+| **Host Mac** | **Apple Silicon (M1 / M2 / M3 / M4)**<br>Minimum `macOS 13.0`, **`macOS 14`+ recommended** | Works on Mac mini, MacBook Air/Pro, iMac, Mac Studio, and Mac Pro (headless Mac minis automatically get a 2× Retina HiDPI virtual display). **Intel Macs (x86_64), Windows, and Linux hosts are not supported** in current prebuilt binaries. |
+| **Native iPad App<br>(Route B: `VerraPad`)** | **iPad only, `iPadOS 17.0` or newer** (no external keyboard needed) | Supports every iPad capable of iPadOS 17+: iPad Pro 12.9" (2nd gen+), 10.5" & all 11" models, iPad Air (3rd gen+), iPad (6th gen+), and iPad mini (5th gen+). Not installable on iPhone. |
+| **Browser PWA<br>(Route A: Fallback)** | Modern browsers with WebRTC | Older iPads on **iPadOS 15 / 16** can still connect via Route A. **iPhone, another Mac, Windows, and Android browsers** can also open the pairing link in a pinch (UI and touch gestures are tailored for landscape iPad use). |
+| **Apple Pencil Tiers** | Touch-only / Standard Pencil / Apple Pencil Pro | Works fully with finger touch alone; Apple Pencil (1st / 2nd gen / USB-C) supports pressure & tilt (240Hz hover on hover-capable iPads); **Apple Pencil Pro** (iPadOS 17.5+) adds barrel roll and squeeze quick-bar. |
+| **Email Address** | Any email address | For a free Cloudflare account (**no credit card required**). |
 
 ---
 
-## 3 分钟快速开始
+## 3-Minute Quick Start
 
-### 方式 1：一行命令自动启动「澄镜安装助手」（推荐）
+### Option 1: One-Line Installer (Recommended)
 
-打开 Mac 上的 **「终端」**，复制粘贴下面这一行命令并回车：
+Open **Terminal** on your Apple Silicon Mac and run:
 
 ```zsh
 curl -fsSL https://raw.githubusercontent.com/WuTong260/verra/main/scripts/install.zsh | zsh
 ```
 
-脚本会自动完成：下载最新发行包 → 解压 → 解除 macOS 隔离属性（避免未公证弹窗）→ **直接弹出独立图形化窗口「澄镜安装助手」**。
+The script downloads the release bundle, unzips it, clears macOS quarantine flags (`xattr -cr` to avoid Gatekeeper warnings), and launches the standalone **Verra Setup Assistant** window automatically.
 
-> 如果本机没有装过 Node.js，安装助手会在窗口内静默准备好便携版运行环境，不会触发 2 GB 的 Xcode 命令行工具安装弹窗。
+> If Node.js is not installed on your Mac, the assistant silently downloads a portable arm64 Node runtime into its cache without triggering the 2 GB Xcode Command Line Tools prompt.
 
-### 方式 2：手动下载离线发行包（适合发给朋友或离线保存）
+### Option 2: Manual Offline Release Bundle
 
-1. 前往 [Releases](https://github.com/WuTong260/verra/releases) 下载最新版的 `Verra-Release-Bundle-0.18.0-arm64.zip` 并双击解压。
-2. 在解压后的文件夹里，对 **`澄镜安装助手`**（英文系统显示 `Verra Setup Assistant.app`）**右键 → 打开**（首次打开未公证软件需右键确认一次）。
-
-> 需要更细致的图文步骤说明，可直接阅读：[零基础用户安装指南](docs/用户安装指南.md)。
+1. Download `Verra-Release-Bundle-0.18.0-arm64.zip` from [GitHub Releases](https://github.com/WuTong260/verra/releases) and unzip it.
+2. **Right-click → Open** on `Verra Setup Assistant.app` (required once on first launch for ad-hoc signed open-source apps).
 
 ---
 
-## 「澄镜安装助手」5 步流程预览
+## 5-Step Setup Assistant Walkthrough
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/assets/setup-assistant-welcome.png" alt="澄镜安装助手欢迎页" /></td>
-    <td width="50%"><img src="docs/assets/setup-assistant-ipad.png" alt="澄镜安装助手 iPad 双路线选择" /></td>
+    <td width="50%"><img src="docs/assets/setup-assistant-welcome-en.png" alt="Verra Setup Assistant Welcome" /></td>
+    <td width="50%"><img src="docs/assets/setup-assistant-ipad-en.png" alt="Verra Setup Assistant iPad Route Picker" /></td>
   </tr>
   <tr>
-    <td align="center"><sub>独立原生窗口：零命令行门槛，支持中/英即时切换</sub></td>
-    <td align="center"><sub>iPad 端自由二选一：30 秒 Safari 桌面版 / 原生真全屏版</sub></td>
+    <td align="center"><sub>Standalone native macOS wizard (~3 minutes, live EN / 中文 switch)</sub></td>
+    <td align="center"><sub>Pick 30-second Safari PWA or native true-fullscreen VerraPad</sub></td>
   </tr>
 </table>
 
-打开独立窗口后，只需按左侧 5 步依次点选（当前步骤完成后，右下角「下一步」按钮会自动亮起）：
+Follow the 5 sequential steps in the left sidebar (the Next button automatically activates once the current step is complete):
 
-1. **开始**：快速了解免费额度、画面直传隐私保护与国内网络提示。
-2. **建专属通道**：
-   - 还没有 Cloudflare 账号？点击 **「没账号？1 分钟免费注册教程」** 按 3 步免费注册并认领 `*.workers.dev` 免费网址（免绑卡）。
-   - 点击 **「去 Cloudflare 登录并建好」**，在弹出的官方页面点一次蓝色 `Allow`，约 20–30 秒自动部署并校验通道就绪。
-   - 若有自有域名，可点 **「绑定自有域名」** 切换为国内免 VPN 直连地址。
-3. **准备电脑**：
-   - 一键将 `Verra.app` 安装到 `/Applications` 并自动写入你的专属通道地址。
-   - 按按钮跳转系统设置，打开 **「录屏与系统录音」** 与 **「辅助功能」** 两个开关，勾选「开机自动启动」并点击 **「启动澄镜并上线」**。
-4. **连上 iPad**：
-   - 助手现场在本地生成一次性配对二维码（绝不上传任何云端），自由选择下方 **路线 A（Safari 添加到主屏幕）** 或 **路线 B（原生 iPad App）** 扫码连入。
-5. **完成**：
-   - 汇总全部配置状态，可随时在此查看或一键移除已配对的旧 iPad，点关闭窗口即可结束安装助手。
+1. **Welcome**: Quick overview of Cloudflare's free tier, P2P privacy, and VPN compatibility.
+2. **Create Your Private Channel**:
+   - New to Cloudflare? Open the built-in 1-minute signup guide, register with email (Free tier, skip credit card), and claim your free `*.workers.dev` subdomain under **Workers & Pages**.
+   - Click the deploy button, approve once in Cloudflare's official OAuth browser page (`Allow`), and wait ~20–30 seconds for automatic deployment and health check.
+   - Optionally bind your own Cloudflare-managed custom domain for VPN-free direct access.
+3. **Prepare Your Mac**:
+   - One-click install `Verra.app` into `/Applications` with your relay URL pre-configured.
+   - Jump straight to macOS System Settings to enable **Screen & System Audio Recording** and **Accessibility**, enable Launch at Login, and bring your Mac online.
+4. **Connect Your iPad**:
+   - Generates a one-time pairing QR code locally (never sent to any cloud). Pick **Route A (Safari Add to Home Screen)** or **Route B (Native iPad App)** below and scan to pair.
+5. **Done**:
+   - View live status, revoke any old paired iPad instantly, and close the window when finished.
 
 ---
 
-## iPad 端两种路线详解
+## Two iPad Client Routes
 
-两条路线可**同时保留、互为备份**（比如平时用路线 B 享受极致全屏，出门超 7 天没续签时直接点路线 A 应急）：
+You can keep **both routes installed at the same time** (use Route B daily for borderless fullscreen, and keep Route A as a never-expiring backup when traveling):
 
-| 对比维度 | 路线 A：浏览器添加到主屏幕（PWA） | 路线 B：原生 iPad App（`VerraPad.ipa`） |
+| Comparison | Route A: Safari Home Screen (PWA) | Route B: Native iPad App (`VerraPad.ipa`) |
 |---|---|---|
-| 上手时间 | **约 30 秒（推荐大多数用户）** | 约 3 分钟 |
-| 证书续期 | **永不过期，零维护** | 免费 Apple ID 每 7 天续期（支持 Wi-Fi 自动续期） |
-| 顶部状态栏 | 保留一条极细系统状态栏 | **100% 隐藏状态栏，Mac 菜单栏贴顶真全屏** |
-| Apple Pencil Pro | 压感 / 倾角 / 绘画可用 | 额外支持 **240Hz 悬停预览 + 轻捏呼出快捷栏** |
-| 配对体验 | 扫码后保存通行证，点桌面图标秒连 | 原生相机扫码，通行证加密存入 iOS 钥匙串 |
+| Setup Time | **~30 seconds (Best for most users)** | ~3 minutes |
+| 7-Day Signing Expiry | **Never expires, zero maintenance** | Free Apple ID renews every 7 days (Wi-Fi auto-refresh supported) |
+| Top Status Bar | Keeps thin iPadOS status bar | **100% hidden status bar, edge-to-edge 2× Retina fullscreen** |
+| Apple Pencil Pro | Pressure & tilt supported | Adds **240Hz hover preview + squeeze shortcut bar** |
+| Reconnection | Saved pass in Home Screen app | Native camera QR + encrypted iOS Keychain pass |
 
-### 路线 A：Safari 添加到主屏幕（30 秒搞定、永不过期）
-1. 用 iPad 相机扫安装助手第 4 步的二维码，在 **Safari** 中打开。
-2. 点击 Safari 右上角 **分享图标 → 添加到主屏幕**。
-3. 回到 iPad 桌面点开「澄镜」图标，按提示确认一次配对即可，以后每次点开直接秒连。
+### Route A: Safari Add to Home Screen (30 Seconds, Never Expires)
+1. Scan the QR code in Step 4 with your iPad Camera and open it in **Safari**.
+2. Tap Safari's **Share button → Add to Home Screen**.
+3. Open the new **Verra** icon on your Home Screen and confirm pairing once. Future launches connect directly.
 
-### 路线 B：免费安装原生 iPad App（无需 99 美元开发者账号）
-安装助手第 4 步内置了 **3 种免费安装方式** 任选其一：
+### Route B: Free Native iPad App (No $99 Apple Developer Account Needed)
+Step 4 of the Setup Assistant provides **3 free installation methods**:
 
-1. **方式 1：普通安装（推荐，免装 Xcode，使用免费 [Sideloadly](https://sideloadly.io)）**
-   - 在助手里一键导出 `VerraPad-0.18.0-unsigned.ipa` 到「下载」文件夹；
-   - 数据线连上 iPad，把 `.ipa` 拖进 Sideloadly，填自己的免费 Apple ID，勾上 **Wi-Fi Refresh** 点 Start；
-   - 在 iPad 开启「开发者模式」并信任证书后，打开「澄镜」扫码即可。
-2. **方式 2：AltStore（像应用商店一样一键安装与同 Wi-Fi 自动续期）**
-   - 在助手里点击 **「复制订阅源链接」**，打开 iPad 上的 **AltStore → Sources → `+`** 粘贴下方官方源地址即可直接安装和接收更新：
+1. **Method 1: Sideloadly (Recommended, No Xcode Needed)**
+   - Click export in the assistant to save `VerraPad-0.18.0-unsigned.ipa` to your Downloads folder.
+   - Connect your iPad via USB, drag the `.ipa` into free [Sideloadly](https://sideloadly.io), sign in with your own free Apple ID, check **Wi-Fi Refresh**, and click **Start**.
+   - On your iPad, enable **Developer Mode** (*Settings → Privacy & Security → Developer Mode*) and trust your certificate (*Settings → General → VPN & Device Management*), then open Verra and scan the QR code.
+2. **Method 2: AltStore (App-Store Style Install & Wi-Fi Refresh)**
+   - Click **Copy Source URL** in the assistant, open **AltStore → Sources → `+`** on your iPad, and add the official source URL:
      ```
      https://raw.githubusercontent.com/WuTong260/verra/main/docs/altstore-source.json
      ```
-3. **方式 3：Xcode 一键导入签装 + 每 3.5 天纯 Wi-Fi 自动续期（本机有 Xcode 时最稳、零第三方工具）**
-   - 发行包已自带干净的 `ios/` 工程源码；
-   - 装好免费 Xcode 并登录你的免费 Apple ID，数据线连上 iPad 点信任并开启开发者模式；
-   - 在助手方式 3 中确认 **Xcode / Apple ID / iPad** 三个体检灯变绿后，点 **「一键导入、签装并开启自动续期」**，助手会自动导入工程、生成不冲突的专属签名包名、编译推送装进 iPad，并配好后台每 3.5 天纯 Wi-Fi 自动续期（内附手把手详细图文教程弹窗）。
+3. **Method 3: One-Click Xcode Sign & Install + 3.5-Day Silent Wi-Fi Auto-Renew (Zero Third-Party Tools)**
+   - The release bundle includes the clean `ios/` Xcode project source tree.
+   - Install free **Xcode** from the Mac App Store, sign in with your free Apple ID (*Xcode → Settings → Accounts → `+`*), connect your iPad via USB, tap **Trust**, and enable **Developer Mode**.
+   - In Method 3, verify the 3 live readiness badges (**Xcode**, **Apple ID**, **iPad**) turn green and click **One-Click Import, Sign, Install & Enable Auto-Renew**. The assistant automatically imports the project, assigns a collision-free bundle ID, signs and installs `VerraPad` onto your iPad, and installs a macOS `LaunchAgent` that silently renews over home Wi-Fi every 3.5 days.
 
 ---
 
-## 常见问题（FAQ）
+## FAQ
 
-**1. Cloudflare 免费版真的不会扣费吗？**
-不会。注册时选 Free（0 元/月）并跳过绑卡即可。免费版每天提供 10 万次 Workers 请求，而澄镜只在每次建立连接时握手几次，个人使用几乎不可能用完。
+**1. Is Cloudflare's free tier really free forever?**
+Yes. Choose the Free plan ($0/month) and skip adding a payment card. The free tier includes 100,000 Workers requests per day, while Verra only makes a handful of signaling handshakes per session.
 
-**2. 打开「澄镜安装助手」或 `Verra.app` 时，macOS 提示“无法验证开发者 / 来自身份不明开发者”怎么办？**
-因为本开源项目零成本免费分发，未向苹果购买付费公证账号。使用方式 1 一行命令安装时脚本会自动解除隔离不会弹窗；若是手动下载压缩包解压，首次打开时**右键图标 → 选择「打开」**确认一次即可。
+**2. macOS says the app is from an unidentified developer or cannot be verified — why?**
+To keep this open-source project 100% free without paid Apple notarization, binaries are ad-hoc signed. Running Option 1 (`install.zsh`) automatically clears quarantine flags; if you downloaded the `.zip` manually, **Right-click → Open** once on first launch.
 
-**3. 会和我平时用的 Clash / Surge / Shadowrocket 等 VPN 冲突吗？**
-完全不冲突。澄镜不需要安装 Tailscale 或接管虚拟网卡，可以与你日常的代理软件和平共存。
+**3. Does Verra conflict with Clash, Surge, Shadowrocket, or other daily VPN apps?**
+No. Verra does not require Tailscale or take over a local VPN tunnel, so it runs smoothly alongside your existing proxy/VPN apps.
 
-**4. iPad 扫码后一直卡在「正在连接」、超时，或在手机 5G 热点 / 公司校园网连不上怎么办？**
-- **信令阶段连不上**：如果用的是默认免费 `*.workers.dev`，请确认 **Mac 和 iPad 两边都开启了代理/VPN**（特别注意：iPad 开启开发者模式重启后 VPN 会自动断开，记得重新打开），并确认 Mac 顶部菜单栏能看到「澄镜」图标且显示在线。
-- **在 5G 热点 / 酒店 Wi-Fi / 公司校园网下直连超时**：这类网络往往会限制 WebRTC 点对点直连（对称 NAT 或防火墙限制）。打开 Mac 安装助手 **第 2 步「建专属通道」**，展开底部的 **「外网增强：配置免费 TURN」**，按 3 步指引在 Cloudflare 控制台（Realtime / Calls → TURN）创建免费 Key（每月自带 **1 TB 免费流量**，个人使用零费用）填入验证即可自动启用外网兜底。
+**4. My iPad gets stuck connecting, times out, or fails on 5G hotspots / corporate / campus Wi-Fi — what should I check?**
+- **Signaling unreachable**: If using the free `*.workers.dev` URL in Mainland China, make sure your VPN/proxy is active on **both Mac and iPad** (note: enabling Developer Mode reboots your iPad and turns off VPN until you toggle it back on), and confirm the Verra icon is online in your Mac's menu bar.
+- **Direct connection times out on 5G hotspots / hotel or corporate Wi-Fi**: Strict symmetric NATs or firewalls can block direct WebRTC peer-to-peer links. Open **Step 2 (Cloudflare Relay)** in the Mac Setup Assistant, expand **Remote Boost: Configure Free TURN**, and follow the 3-step guide to create a free Cloudflare Realtime / Calls TURN key (**1 TB/month free traffic**, $0 for personal use) and verify it.
 
-**5. 重装或覆盖 `Verra.app` 后，提示没有录屏或辅助功能权限怎么办？**
-打开 macOS **系统设置 → 隐私与安全性**，分别进入「录屏与系统录音」和「辅助功能」，选中列表里旧的「澄镜 / Verra」点左下角 **`-`** 删除，再点 **`+`** 重新选择 `/Applications/Verra.app` 即可。
+**5. macOS still asks for Screen Recording or Accessibility permission after reinstalling `Verra.app`?**
+Open **System Settings → Privacy & Security** → **Screen & System Audio Recording** and **Accessibility**, select the old Verra entry, click **`-`** to remove it, then click **`+`** to re-add `/Applications/Verra.app`.
 
-**6. 如何取消某台旧 iPad 的权限，或者彻底卸载？**
-- **取消单台 iPad 权限**：在安装助手第 5 步或 Mac 菜单栏「澄镜 → 已配对设备」里点击移除，毫秒级立即失效。
-- **彻底卸载**：退出并删除 `/Applications/Verra.app`，清理 `~/Library/Application Support/Verra`、`~/Library/Caches/VerraSetup` 与 `~/Library/Caches/VerraPadRenew`；如开启过 Xcode 自动续签，运行 `ios/scripts/verra-ipad-renew.zsh uninstall` 即可。
+**6. How do I revoke an old iPad or completely uninstall Verra?**
+- **Revoke a single iPad**: Remove it in Step 5 of the Setup Assistant or from the Mac menu bar (*Verra → Paired Devices*) — access is revoked immediately.
+- **Full uninstall**: Quit and delete `/Applications/Verra.app`, then remove `~/Library/Application Support/Verra`, `~/Library/Caches/VerraSetup`, and `~/Library/Caches/VerraPadRenew`. If you enabled Xcode auto-renew, also run `ios/scripts/verra-ipad-renew.zsh uninstall`.
 
 ---
 
-## 仓库结构与开发者构建
+## Repository Structure & Building from Source
 
 ```text
 verra/
-├── crates/verra-host/   # macOS Rust 主机端（ScreenCaptureKit、HiDPI 虚拟屏、硬件编码、输入注入）
-├── web/                 # 中英双语 Web / PWA 客户端（自动随浏览器语言切换）
-├── relay/               # 极简 Cloudflare Worker + Durable Object 信令中继（约 285 行）
-├── ios/                 # 原生 iPadOS 客户端 VerraPad（SwiftUI + WebRTC）与自动续签脚本
-├── assistant/           # 独立原生 macOS 图形化安装助手（Swift WKWebView + 零依赖 Node 后端）
-├── scripts/             # Mac 端打包、Relay 部署、离线发行包构建与在线一行引导脚本
-└── docs/                # 零基础用户安装指南、开发者构建文档与 AltStore 官方订阅源
+├── crates/verra-host/   # macOS Rust host (ScreenCaptureKit, HiDPI virtual display, hardware encoding, input)
+├── web/                 # Bilingual (EN / zh-CN) Web / PWA client for iPad & modern browsers
+├── relay/               # Minimal Cloudflare Worker + Durable Object signaling relay (~285 lines)
+├── ios/                 # Native iPadOS client VerraPad (SwiftUI + WebRTC) & Wi-Fi auto-renew scripts
+├── assistant/           # Standalone native macOS Setup Assistant (Swift WKWebView + zero-dep Node backend)
+├── scripts/             # Mac DMG packager, Relay deploy, Release bundle builder, and one-line installer
+└── docs/                # Beginner installation guide, developer docs, and official AltStore source JSON
 ```
 
-开发者从源码编译、打包与手动部署请参考：
-- [开发者快速开始与构建说明](docs/快速开始.md)
-- [iPad 原生版构建与无线自动续签说明](ios/README.md)
+For building from source and manual developer deployment:
+- [Developer Quick Start (Chinese)](docs/快速开始.md)
+- [Native iPad Client & Auto-Renew Guide (Chinese)](ios/README.md)
 
 ---
 
-## 开源许可与致谢
+## License & Acknowledgements
 
-本项目采用 [MIT 协议](LICENSE) 开源。仓库内的 macOS Rust 主机核心与 Web 基础架构基于 MIT 协议的开源项目 **Glass v0.16.0**（Nathan Tarasiuk）演进并深度定制，完整第三方开源组件与版权声明请参阅 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+Licensed under the [MIT License](LICENSE). The macOS Rust host core and Web foundation evolved from the MIT-licensed open-source project **Glass v0.16.0** by Nathan Tarasiuk. Full third-party license notices are included in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
