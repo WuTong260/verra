@@ -13,25 +13,34 @@
 [![iPadOS](https://img.shields.io/badge/iPadOS-17%2B%20%2F%20PWA-0284c7?logo=apple&logoColor=white)](#适配机型与安装前准备)
 [![Cloudflare Workers](https://img.shields.io/badge/Signaling-Cloudflare%20Free%20Tier-f97316?logo=cloudflare&logoColor=white)](#工作原理与隐私安全)
 
-**免费、私密、为 iPad 与 Apple Silicon Mac 打造的开源低延迟远程桌面。**
+**免费、私密、为 iPad 与 Apple Silicon Mac 打造的开源低延迟远程桌面。**  
+用自己的免费 Cloudflare 账号建信令通道，画面点对点直传——无 VPS 月租、免 Tailscale、免 99 美元苹果开发者账号，与日常 VPN 和谐共存。
 
 </div>
 
-每位使用者都用自己的免费 Cloudflare 账号建立专属连接通道，视频画面在 Mac 与 iPad 之间端到端直传，与日常 VPN 和谐共存——**不用买服务器、不用装 Tailscale、也不用买 99 美元苹果开发者账号**，通过独立图形化窗口 **「澄镜安装助手」** 大约 3 分钟即可完成全部配置。
+## 3 分钟快速开始
 
-> [!IMPORTANT]
-> **国内网络使用提醒**
-> 使用 Cloudflare 免费自带的 `*.workers.dev` 网址时，中国大陆网络下需保持 Mac 和 iPad 的日常 VPN / 代理开启（与 Clash / Surge / Shadowrocket 等完全兼容、不冲突）。如果你有托管在 Cloudflare 的自有域名，可在助手里一键绑定自定义域名，实现国内不开 VPN 直连。
+在 Apple Silicon Mac（`macOS 14+`）打开 **「终端」**，一行命令启动图形化安装助手：
+
+```zsh
+curl -fsSL https://raw.githubusercontent.com/WuTong260/verra/main/scripts/install.zsh | zsh
+```
+
+**1.** 一键登录免费 Cloudflare 建专属通道 → **2.** 授权 Mac 录屏与辅助功能 → **3.** iPad 扫码直连（30 秒 Safari 桌面版，或原生无状态栏真全屏 `VerraPad`）。
+
+也可直接前往 [GitHub Releases](https://github.com/WuTong260/verra/releases/latest) 手动下载离线包，或查看下方 [详细安装与 5 步向导预览](#详细安装与-5-步向导预览)、[iPad 端两种路线详解](#ipad-端两种路线详解) 与 [零基础用户安装指南](docs/用户安装指南.md)。
+
+> **国内网络提示**：使用默认免费 `*.workers.dev` 网址时，Mac 与 iPad 保持日常 VPN / 代理开启即可（兼容 Clash / Surge / Shadowrocket）；也可在助手第 2 步绑定托管在 Cloudflare 的自有域名实现免 VPN 直连。
 
 ---
 
 ## 目录
 
+- [3 分钟快速开始](#3-分钟快速开始)
 - [为什么选择澄镜](#为什么选择澄镜)
 - [工作原理与隐私安全](#工作原理与隐私安全)
 - [适配机型与安装前准备](#适配机型与安装前准备)
-- [3 分钟快速开始](#3-分钟快速开始)
-- [「澄镜安装助手」5 步流程预览](#澄镜安装助手5-步流程预览)
+- [详细安装与 5 步向导预览](#详细安装与-5-步向导预览)
 - [iPad 端两种路线详解](#ipad-端两种路线详解)
 - [常见问题（FAQ）](#常见问题faq)
 - [仓库结构与开发者构建](#仓库结构与开发者构建)
@@ -82,30 +91,18 @@ flowchart LR
 
 ---
 
-## 3 分钟快速开始
+## 详细安装与 5 步向导预览
 
-### 方式 1：一行命令自动启动「澄镜安装助手」（推荐）
+### 一行命令说明与手动离线安装
 
-打开 Mac 上的 **「终端」**，复制粘贴下面这一行命令并回车：
-
-```zsh
-curl -fsSL https://raw.githubusercontent.com/WuTong260/verra/main/scripts/install.zsh | zsh
-```
-
-脚本会自动完成：下载最新发行包 → 解压 → 解除 macOS 隔离属性（避免未公证弹窗）→ **直接弹出独立图形化窗口「澄镜安装助手」**。
-
-> 如果本机没有装过 Node.js，安装助手会在窗口内静默准备好便携版运行环境，不会触发 2 GB 的 Xcode 命令行工具安装弹窗。
-
-### 方式 2：手动下载离线发行包（适合发给朋友或离线保存）
-
-1. 前往 [Releases](https://github.com/WuTong260/verra/releases) 下载最新版的 `Verra-Release-Bundle-0.18.0-arm64.zip` 并双击解压。
-2. 在解压后的文件夹里，对 **`澄镜安装助手`**（英文系统显示 `Verra Setup Assistant.app`）**右键 → 打开**（首次打开未公证软件需右键确认一次）。
+- **在线一行命令**：上方 [3 分钟快速开始](#3-分钟快速开始) 中的脚本会自动完成下载最新发行包 → 解压 → 解除 macOS 隔离属性（避免未公证弹窗）→ **直接弹出独立图形化窗口「澄镜安装助手」**。如果本机没有装过 Node.js，安装助手会在窗口内静默准备好便携版运行环境，不会触发 2 GB 的 Xcode 命令行工具安装弹窗。
+- **手动下载离线发行包**（适合发给朋友或离线保存）：
+  1. 前往 [GitHub Releases](https://github.com/WuTong260/verra/releases/latest) 下载最新版的 `Verra-Release-Bundle-0.18.0-arm64.zip` 并双击解压。
+  2. 在解压后的文件夹里，对 **`澄镜安装助手`**（英文系统显示 `Verra Setup Assistant.app`）**右键 → 打开**（首次打开未公证软件需右键确认一次）。
 
 > 需要更细致的图文步骤说明，可直接阅读：[零基础用户安装指南](docs/用户安装指南.md)。
 
----
-
-## 「澄镜安装助手」5 步流程预览
+### 「澄镜安装助手」5 步流程预览
 
 <table>
   <tr>
@@ -177,7 +174,7 @@ curl -fsSL https://raw.githubusercontent.com/WuTong260/verra/main/scripts/instal
 不会。注册时选 Free（0 元/月）并跳过绑卡即可。免费版每天提供 10 万次 Workers 请求，而澄镜只在每次建立连接时握手几次，个人使用几乎不可能用完。
 
 **2. 打开「澄镜安装助手」或 `Verra.app` 时，macOS 提示“无法验证开发者 / 来自身份不明开发者”怎么办？**
-因为本开源项目零成本免费分发，未向苹果购买付费公证账号。使用方式 1 一行命令安装时脚本会自动解除隔离不会弹窗；若是手动下载压缩包解压，首次打开时**右键图标 → 选择「打开」**确认一次即可。
+因为本开源项目零成本免费分发，未向苹果购买付费公证账号。使用上方 [3 分钟快速开始](#3-分钟快速开始) 的一行命令安装时脚本会自动解除隔离不会弹窗；若是手动下载压缩包解压，首次打开时**右键图标 → 选择「打开」**确认一次即可。
 
 **3. 会和我平时用的 Clash / Surge / Shadowrocket 等 VPN 冲突吗？**
 完全不冲突。澄镜不需要安装 Tailscale 或接管虚拟网卡，可以与你日常的代理软件和平共存。

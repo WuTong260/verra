@@ -13,29 +13,32 @@
 [![iPadOS](https://img.shields.io/badge/iPadOS-17%2B%20%2F%20PWA-0284c7?logo=apple&logoColor=white)](#supported-devices--prerequisites)
 [![Cloudflare Workers](https://img.shields.io/badge/Signaling-Cloudflare%20Free%20Tier-f97316?logo=cloudflare&logoColor=white)](#architecture--privacy)
 
-**A free, private, open-source low-latency remote desktop built for iPad and Apple Silicon Macs.**
+**A free, private, open-source low-latency remote desktop built for iPad and Apple Silicon Macs.**  
+Deploy your own free Cloudflare signaling channel while video, audio, and input stream peer-to-peer — **no VPS, no Tailscale, no $99 Apple Developer account**, and full VPN coexistence.
 
 </div>
 
-Every user deploys their own lightweight signaling channel on their own free Cloudflare account, while video, audio, and input travel directly peer-to-peer between your Mac and iPad. It coexists cleanly with your everyday VPN — **no VPS bill, no Tailscale required, and no $99 Apple Developer account needed**. A standalone native macOS **Setup Assistant** walks you through the entire setup in about 3 minutes.
+## Quick Start
 
-> [!TIP]
-> **Full Bilingual UI (English & Simplified Chinese)**
-> Every part of Verra — Setup Assistant, macOS host menu bar & settings, native iPad `VerraPad`, Safari PWA, and one-line installer — automatically matches your macOS / iPadOS system language, with an instant `中文 / EN` toggle built into the Setup Assistant.
+Launch the native macOS **Setup Assistant** on your Apple Silicon Mac (`macOS 14+`) in one command (~3 minutes total):
 
-> [!IMPORTANT]
-> **Network Note for Mainland China**
-> When using Cloudflare's default free `*.workers.dev` subdomain, keep your regular VPN / proxy enabled on both your Mac and iPad (fully compatible with Clash, Surge, Shadowrocket, etc.). If you own a domain managed on Cloudflare, you can bind a custom domain directly inside the Setup Assistant for direct access without a VPN.
+```zsh
+curl -fsSL https://raw.githubusercontent.com/WuTong260/verra/main/scripts/install.zsh | zsh
+```
+
+**1.** Sign in to your free Cloudflare account (1-click OAuth) → **2.** Grant macOS Screen Recording & Accessibility → **3.** Scan the local QR code on iPad (30s Safari PWA or native full-screen `VerraPad`).
+
+Prefer an offline download? Grab the latest bundle from [GitHub Releases](https://github.com/WuTong260/verra/releases/latest), or see [Installation Details & 5-Step Walkthrough](#installation-details--5-step-walkthrough) and [Two iPad Client Routes](#two-ipad-client-routes) below.
 
 ---
 
 ## Table of Contents
 
+- [Quick Start](#quick-start)
 - [Why Verra](#why-verra)
 - [Architecture & Privacy](#architecture--privacy)
 - [Supported Devices & Prerequisites](#supported-devices--prerequisites)
-- [3-Minute Quick Start](#3-minute-quick-start)
-- [5-Step Setup Assistant Walkthrough](#5-step-setup-assistant-walkthrough)
+- [Installation Details & 5-Step Walkthrough](#installation-details--5-step-walkthrough)
 - [Two iPad Client Routes](#two-ipad-client-routes)
 - [FAQ](#faq)
 - [Repository Structure & Building from Source](#repository-structure--building-from-source)
@@ -52,6 +55,7 @@ Every user deploys their own lightweight signaling channel on their own free Clo
   - Native iPad client delivers **100% true fullscreen with no status bar**, plus **240Hz Apple Pencil Pro hover, pressure, tilt, barrel roll, and squeeze quick-bar**;
   - Includes Direct Touch & Trackpad modes, native iPadOS soft-keyboard IME pass-through, and a floating macOS shortcut capsule (`Esc`, `⌘C`, `⌘V`, `⌘Z`, `⌘Tab`, `⌘Space`, etc.).
 - **Standalone Native macOS Setup Assistant**: A clean native window (movable, resizable, optional Always-on-Top toggle, Dock reopen support) with sequential step gating. Closing the window cleanly stops its local helper process with zero background leftovers.
+- **Full Bilingual UI (English & Simplified Chinese)**: The Setup Assistant, macOS host menu bar & settings, native `VerraPad`, Safari PWA, and one-line installer automatically match your system language, with an instant `中文 / EN` toggle built into the Setup Assistant.
 
 ---
 
@@ -86,28 +90,23 @@ flowchart LR
 
 ---
 
-## 3-Minute Quick Start
+## Installation Details & 5-Step Walkthrough
 
-### Option 1: One-Line Installer (Recommended)
+### How the One-Liner Works & Manual Offline Install
 
-Open **Terminal** on your Apple Silicon Mac and run:
+- **One-line installer**: The command in [Quick Start](#quick-start) downloads the latest release bundle, unzips it, clears macOS quarantine flags (`xattr -cr` to avoid Gatekeeper warnings), and launches the standalone **Verra Setup Assistant** window automatically. If Node.js is not installed on your Mac, the assistant silently downloads a portable arm64 Node runtime into its cache without triggering the 2 GB Xcode Command Line Tools prompt.
+- **Manual offline bundle**:
+  1. Download `Verra-Release-Bundle-0.18.0-arm64.zip` from [GitHub Releases](https://github.com/WuTong260/verra/releases/latest) and unzip it.
+  2. **Right-click → Open** on `Verra Setup Assistant.app` (required once on first launch for ad-hoc signed open-source apps).
 
-```zsh
-curl -fsSL https://raw.githubusercontent.com/WuTong260/verra/main/scripts/install.zsh | zsh
-```
+<details>
+<summary><strong>Network Note for Mainland China (中国大陆网络说明)</strong></summary>
 
-The script downloads the release bundle, unzips it, clears macOS quarantine flags (`xattr -cr` to avoid Gatekeeper warnings), and launches the standalone **Verra Setup Assistant** window automatically.
+When using Cloudflare's default free `*.workers.dev` subdomain in Mainland China, keep your regular VPN / proxy enabled on both your Mac and iPad (fully compatible with Clash, Surge, Shadowrocket, etc.). If you own a domain managed on Cloudflare, you can bind a custom domain directly inside Step 2 of the Setup Assistant for direct access without a VPN.
 
-> If Node.js is not installed on your Mac, the assistant silently downloads a portable arm64 Node runtime into its cache without triggering the 2 GB Xcode Command Line Tools prompt.
+</details>
 
-### Option 2: Manual Offline Release Bundle
-
-1. Download `Verra-Release-Bundle-0.18.0-arm64.zip` from [GitHub Releases](https://github.com/WuTong260/verra/releases) and unzip it.
-2. **Right-click → Open** on `Verra Setup Assistant.app` (required once on first launch for ad-hoc signed open-source apps).
-
----
-
-## 5-Step Setup Assistant Walkthrough
+### 5-Step Setup Assistant Walkthrough
 
 <table>
   <tr>
@@ -179,7 +178,7 @@ Step 4 of the Setup Assistant provides **3 free installation methods**:
 Yes. Choose the Free plan ($0/month) and skip adding a payment card. The free tier includes 100,000 Workers requests per day, while Verra only makes a handful of signaling handshakes per session.
 
 **2. macOS says the app is from an unidentified developer or cannot be verified — why?**
-To keep this open-source project 100% free without paid Apple notarization, binaries are ad-hoc signed. Running Option 1 (`install.zsh`) automatically clears quarantine flags; if you downloaded the `.zip` manually, **Right-click → Open** once on first launch.
+To keep this open-source project 100% free without paid Apple notarization, binaries are ad-hoc signed. Running the one-line installer (`install.zsh`) in [Quick Start](#quick-start) automatically clears quarantine flags; if you downloaded the `.zip` manually, **Right-click → Open** once on first launch.
 
 **3. Does Verra conflict with Clash, Surge, Shadowrocket, or other daily VPN apps?**
 No. Verra does not require Tailscale or take over a local VPN tunnel, so it runs smoothly alongside your existing proxy/VPN apps.
